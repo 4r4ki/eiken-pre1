@@ -5,6 +5,11 @@
 // ---------- 保存 ----------
 const KEY = 'eiken-pre1-v1';
 const S = Object.assign({ qs: {}, deck: {}, days: {}, mocks: [] }, safeLoad());
+// 前回使ったバージョンとちがえば、ホームでお知らせを出す（初めての人には出さない）
+// （バージョン表示より前から使っている人＝記録はあるが seenVersion がない人にも出す）
+const hadData = Object.keys(S.qs).length > 0 || Object.keys(S.deck).length > 0;
+const isUpdated = S.seenVersion ? S.seenVersion !== APP_VERSION : hadData;
+if (!S.seenVersion && !hadData) S.seenVersion = APP_VERSION;
 function safeLoad() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
@@ -152,6 +157,7 @@ routes.home = () => {
   const solved = Object.keys(S.qs).length;
   const total = VOCAB_QS.length + allGrammarQs().length;
   $app.innerHTML = `
+  ${isUpdated && S.seenVersion !== APP_VERSION ? `<div class="newver">🎉 <span style="flex:1">新しいバージョン <b>v${APP_VERSION}</b> になりました</span><button class="btn small" data-go="changes">何が変わった？</button></div>` : ''}
   <div class="hero">
     <div class="logo">EIKEN PRE-1 QUEST</div>
     <div class="big">英検<span>準1級</span>クエスト</div>
@@ -180,7 +186,8 @@ routes.home = () => {
     <button data-go="words"><span class="ic">📚</span><b>単語帳</b><small>${Object.keys(S.deck).length}語登録 ／ 復習 ${due}枚</small></button>
     <button data-go="mock"><span class="ic">⏱️</span><b>ミニ模試</b><small>大問1形式 18問・目安12分</small></button>
     <button class="wide" data-go="guide"><span class="ic">🧭</span><b>学び方ガイド（おうちの方へ）</b><small>なぜこの順番で学ぶのか・1週間の使い方</small></button>
-  </div>`;
+  </div>
+  <div class="foot">英検準1級クエスト v${APP_VERSION}<button data-go="changes">更新内容を見る</button></div>`;
   document.getElementById('startQuest').onclick = startQuest;
 };
 
@@ -573,6 +580,15 @@ routes.mock = () => {
     const phr = shuffle(VOCAB_QS.filter(q => q.cat === '句動詞')).slice(0, 4);
     startQuiz('ミニ模試', [...words, ...phr].map(q => ({ k: 'v', q })), { back: 'mock', mock: true, timed: true });
   };
+};
+
+// ---------- 更新内容 ----------
+routes.changes = () => {
+  S.seenVersion = APP_VERSION; save();
+  $app.innerHTML = `${header('📝 更新内容')}
+    <p class="muted">いま使っているのは <b>v${APP_VERSION}</b> です。</p>
+    ${CHANGES.map(c => `<div class="card ver"><h2>v${esc(c.v)} <small>${esc(c.date)}</small>${c.v === APP_VERSION ? '<span class="chip ok">いまのバージョン</span>' : ''}</h2>
+      <ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}`;
 };
 
 // ---------- 学び方ガイド ----------

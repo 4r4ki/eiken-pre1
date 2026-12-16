@@ -48,11 +48,29 @@
 
 Safari の共有ボタン →「ホーム画面に追加」でアプリのように使えます。
 
+## バージョン管理
+
+- バージョン番号は `js/version.js` の `APP_VERSION`（例：`1.1.1`）。アプリのホーム画面のいちばん下に表示され、「更新内容」で履歴を見られます。
+- 番号の付け方：`大きな作り直し.機能や問題の追加.修正・小さな改善`
+- 各バージョンには git のタグ（`v1.0.0` など）と GitHub のリリースがあります。更新履歴は [CHANGELOG.md](CHANGELOG.md)。
+- 前のバージョンにもどしたいときは、`git checkout v1.0.0` のようにタグを指定します。
+
+### 新しいバージョンを出す手順
+
+1. `js/version.js` の `APP_VERSION` を上げ、`CHANGES` の先頭に変更点を書く
+2. `node tools/release.js` を実行する（`index.html` の読みこみに `?v=バージョン` をつけ、`CHANGELOG.md` を作り直す）
+3. 表示されたコマンドで commit・tag・push する
+
+`?v=バージョン` がつくことで、iPad の Safari などが古いファイルを使い続けることを防げます。
+学習記録（localStorage）はバージョンが変わっても引きつがれます。
+
 ## ファイル
 
 | ファイル | 内容 |
 | --- | --- |
 | `index.html` | 画面とスタイル |
+| `js/version.js` | バージョン番号と更新履歴（正本） |
+| `CHANGELOG.md` | 更新履歴（`tools/release.js` が作る） |
 | `js/app.js` | アプリ本体（画面・クイズ・単語帳の復習スケジュール） |
 | `js/words.js` | 単語データ（意味・英英の説明・語根・フレーズ） |
 | `js/words-more.js` | 単語の覚え方・例文・関連語・注意点 |
@@ -61,6 +79,7 @@ Safari の共有ボタン →「ホーム画面に追加」でアプリのよう
 | `js/grammar.js` | 文法ユニット（ルール・問題） |
 | `js/grammar-more.js` | 文法の覚え方のコツ・例文・選択肢ごとの理由 |
 | `js/roots.js` | 語根ラボのデータ |
+| `tools/release.js` | リリース準備（キャッシュ対策・CHANGELOG 作成） |
 | `tools/make-icons.py` | アイコン画像を作るスクリプト |
 
 ### 問題をふやすには
