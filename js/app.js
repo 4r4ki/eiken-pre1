@@ -1,0 +1,594 @@
+// 英検準1級クエスト アプリ本体
+(() => {
+'use strict';
+
+// ---------- 保存 ----------
+const KEY = 'eiken-pre1-v1';
+const S = Object.assign({ qs: {}, deck: {}, days: {}, mocks: [] }, safeLoad());
+function safeLoad() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+// ---------- 小道具 ----------
+const $app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const DAY = 86400000;
+function today() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+function dateKey(t) { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+const POSNAME = { '動': '動詞', '名': '名詞', '形': '形容詞', '副': '副詞', '句': '句動詞' };
+// "carried out|carry out" → 表示と辞書キー
+function optText(o) { return o.split('|')[0]; }
+function optKey(o) {
+  const p = o.split('|');
+  if (p[1]) return p[1];
+  return [p[0], p[0].replace(/ied$/, 'y'), p[0].replace(/ed$/, ''), p[0].replace(/d$/, '')].find(k => WORDS[k]) || p[0];
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 1600);
+}
+
+// ---------- 音声 ----------
+let enVoice = null;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
+  enVoice = vs.find(v => /Samantha|Google US|Aria|Jenny/i.test(v.name)) || vs[0] || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text) {
+  if (!('speechSynthesis' in window)) { toast('この端末では音声が使えません'); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US'; u.rate = 0.9;
+  if (enVoice) u.voice = enVoice;
+  speechSynthesis.speak(u);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-say]');
+  if (b) { e.preventDefault(); e.stopPropagation(); speak(b.dataset.say); }
+}, true);
+const sayBtn = text => `<button class="say" data-say="${esc(text)}" aria-label="発音を聞く">🔊</button>`;
+
+// ---------- 単語帳（間隔をあけた復習） ----------
+// 箱0〜6。正解で1つ上の箱へ、次の復習日がのびる。まちがえると箱0へ。
+const INTERVALS = [0, 1, 3, 7, 14, 30, 60];
+const MASTER_BOX = 4;
+function addCard(key, quiet) {
+  if (!WORDS[key]) return false;
+  const c = S.deck[key];
+  if (c) {
+    if (c.box > 1) { c.box = 1; c.due = today(); }
+    return false;
+  }
+  S.deck[key] = { box: 0, due: today(), added: Date.now() };
+  if (!quiet) toast(`「${key}」を単語帳に入れました`);
+  return true;
+}
+function gradeCard(key, ok) {
+  const c = S.deck[key] || (S.deck[key] = { box: 0, due: today(), added: Date.now() });
+  if (ok) { c.box = Math.min(c.box + 1, INTERVALS.length - 1); c.due = today() + INTERVALS[c.box] * DAY; }
+  else { c.box = 0; c.due = today() + DAY; }
+}
+const dueCards = () => Object.keys(S.deck).filter(k => S.deck[k].due <= today()).sort((a, b) => S.deck[a].due - S.deck[b].due);
+const masteredCount = () => Object.values(S.deck).filter(c => c.box >= MASTER_BOX).length;
+function wordStatus(key) {
+  const c = S.deck[key];
+  if (!c) return { t: '未登録', cls: 'gray' };
+  if (c.box >= MASTER_BOX) return { t: '覚えた', cls: 'ok' };
+  return { t: '練習中', cls: 'gold' };
+}
+
+// ---------- 記録 ----------
+function recordQ(id, ok) {
+  const r = S.qs[id] || (S.qs[id] = { n: 0, ok: 0 });
+  r.n++; if (ok) r.ok++;
+  r.last = Date.now(); r.lastOk = ok;
+}
+function markDay(n) { const k = dateKey(Date.now()); S.days[k] = (S.days[k] || 0) + n; }
+function streak() {
+  let n = 0, t = today();
+  if (!S.days[dateKey(t)]) t -= DAY;
+  while (S.days[dateKey(t)]) { n++; t -= DAY; }
+  return n;
+}
+const allGrammarQs = () => GRAMMAR.flatMap(u => u.qs.map((q, i) => ({ u, q, id: u.id + '-' + i })));
+function unitProgress(u) {
+  let done = 0;
+  u.qs.forEach((q, i) => { const r = S.qs[u.id + '-' + i]; if (r && r.lastOk) done++; });
+  return done;
+}
+
+// 出題の優先順位：前回まちがえた（今日以外）→ まだ解いていない → そのほか（古い順）
+function pickVocab(pool, n) {
+  const t = today();
+  const wrong = [], fresh = [], rest = [];
+  pool.forEach(q => {
+    const r = S.qs[q.id];
+    if (!r) fresh.push(q);
+    else if (!r.lastOk && r.last < t) wrong.push(q);
+    else rest.push(q);
+  });
+  rest.sort((a, b) => S.qs[a.id].last - S.qs[b.id].last);
+  return shuffle([...shuffle(wrong), ...fresh, ...rest].slice(0, n));
+}
+
+// ---------- 画面切りかえ ----------
+const routes = {};
+function go(hash) { if (location.hash === '#' + hash) render(); else location.hash = hash; }
+window.addEventListener('hashchange', render);
+function render() {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const h = location.hash.slice(1) || 'home';
+  const [name, arg] = h.split('/');
+  (routes[name] || routes.home)(arg);
+  window.scrollTo(0, 0);
+}
+function header(title, back = 'home') {
+  return `<header class="top"><button class="back" data-go="${back}">← もどる</button><h1>${title}</h1></header>`;
+}
+$app.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]');
+  if (g) go(g.dataset.go);
+});
+
+// ---------- ホーム ----------
+routes.home = () => {
+  const due = dueCards().length;
+  const solved = Object.keys(S.qs).length;
+  const total = VOCAB_QS.length + allGrammarQs().length;
+  $app.innerHTML = `
+  <div class="hero">
+    <div class="logo">EIKEN PRE-1 QUEST</div>
+    <div class="big">英検<span>準1級</span>クエスト</div>
+    <p>問題をとく → ルールを知る → 単語を育てる</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>${streak()}</b><small>連続日数</small></div>
+    <div class="stat"><b>${solved}<span class="muted">/${total}</span></b><small>といた問題</small></div>
+    <div class="stat"><b>${masteredCount()}</b><small>覚えた単語</small></div>
+    <div class="stat"><b>${due}</b><small>きょうの復習</small></div>
+  </div>
+  <div class="card quest">
+    <h2>きょうのクエスト（約15分）</h2>
+    <div class="plan">
+      <span class="chip">🔁 復習カード ${Math.min(due, 10)}枚</span>
+      <span class="chip">📝 語彙 5問</span>
+      <span class="chip">🧠 文法 3問</span>
+    </div>
+    <button class="btn primary big" id="startQuest">はじめる</button>
+  </div>
+  <div class="menu">
+    <button data-go="vocab"><span class="ic">📝</span><b>語彙問題</b><small>本番の大問1と同じ形。動詞・名詞・形容詞・副詞</small></button>
+    <button data-go="phrasal"><span class="ic">🧲</span><b>句動詞</b><small>up / out / off のイメージで覚える</small></button>
+    <button data-go="grammar"><span class="ic">🧠</span><b>文法ルール</b><small>耳で知っている英語に名前をつける 12ユニット</small></button>
+    <button data-go="roots"><span class="ic">🧬</span><b>語根ラボ</b><small>単語を部品に分けて、知らない単語を予想する</small></button>
+    <button data-go="words"><span class="ic">📚</span><b>単語帳</b><small>${Object.keys(S.deck).length}語登録 ／ 復習 ${due}枚</small></button>
+    <button data-go="mock"><span class="ic">⏱️</span><b>ミニ模試</b><small>大問1形式 18問・目安12分</small></button>
+    <button class="wide" data-go="guide"><span class="ic">🧭</span><b>学び方ガイド（おうちの方へ）</b><small>なぜこの順番で学ぶのか・1週間の使い方</small></button>
+  </div>`;
+  document.getElementById('startQuest').onclick = startQuest;
+};
+
+function startQuest() {
+  const items = [];
+  dueCards().slice(0, 10).forEach(k => items.push({ k: 'c', key: k }));
+  pickVocab(VOCAB_QS, 5).forEach(q => items.push({ k: 'v', q }));
+  // 文法：まだ全問正解していない最初のユニットから
+  const unit = GRAMMAR.find(u => unitProgress(u) < u.qs.length) || GRAMMAR[Math.floor(Math.random() * GRAMMAR.length)];
+  const gq = unit.qs.map((q, i) => ({ u: unit, q, id: unit.id + '-' + i }))
+    .filter(x => !(S.qs[x.id] && S.qs[x.id].lastOk));
+  (gq.length >= 3 ? gq : unit.qs.map((q, i) => ({ u: unit, q, id: unit.id + '-' + i }))).slice(0, 3)
+    .forEach(x => items.push({ k: 'g', ...x }));
+  startQuiz('きょうのクエスト', items, { back: 'home', quest: true });
+}
+
+// ---------- クイズ ----------
+let Q = null;
+function startQuiz(title, items, opt = {}) {
+  if (!items.length) { toast('出題できる問題がありません'); return; }
+  Q = { title, items, i: 0, results: [], opt, start: Date.now() };
+  // 選択肢の順番をここで決めておく
+  items.forEach(it => {
+    if (it.k === 'v') it.order = shuffle(it.q.opts.map((_, i) => i));
+    if (it.k === 'g' && it.q.t === 'choice') it.order = shuffle(it.q.opts.map((_, i) => i));
+    if (it.k === 'c') it.choices = cardChoices(it.key);
+  });
+  if (location.hash === '#quiz') render(); else location.hash = 'quiz';
+}
+// 意味が近く、選択肢に並ぶとまぎらわしい組み合わせ
+const NEAR = [['mitigate', 'alleviate'], ['fragile', 'vulnerable'], ['diminish', 'deplete'], ['put off', 'call off']];
+const isNear = (a, b) => NEAR.some(p => p.includes(a) && p.includes(b));
+function cardChoices(key) {
+  const w = WORDS[key];
+  const same = shuffle(Object.values(WORDS).filter(x => x.w !== key && x.pos === w.pos && x.ja !== w.ja && !isNear(key, x.w))).slice(0, 3);
+  return shuffle([w, ...same]);
+}
+let timerId = null;
+routes.quiz = () => {
+  clearInterval(timerId);
+  if (!Q) { go('home'); return; }
+  if (Q.i >= Q.items.length) { showQuizEnd(); return; }
+  const it = Q.items[Q.i];
+  const pct = Math.round(Q.i / Q.items.length * 100);
+  let body = '';
+  if (it.k === 'v') body = vocabQ(it);
+  else if (it.k === 'g') body = it.q.t === 'judge' ? judgeQ(it) : grammarQ(it);
+  else body = cardQ(it);
+  $app.innerHTML = `
+    <header class="top"><button class="back" id="quit">✕ やめる</button><h1>${esc(Q.title)}</h1>
+      ${Q.opt.timed ? '<span class="timer" id="timer"></span>' : ''}<span class="muted">${Q.i + 1} / ${Q.items.length}</span></header>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="card" id="qcard">${body}</div>`;
+  document.getElementById('quit').onclick = () => {
+    if (Q.results.length && !confirm('とちゅうでやめますか？（ここまでの記録は保存されます）')) return;
+    if (Q.results.length) { markDay(Q.results.length); save(); }
+    const b = Q.opt.back || 'home'; Q = null; go(b);
+  };
+  if (Q.opt.timed) {
+    const tick = () => {
+      const el = document.getElementById('timer'); if (!el) return clearInterval(timerId);
+      const s = Math.floor((Date.now() - Q.start) / 1000);
+      el.textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    };
+    tick(); timerId = setInterval(tick, 1000);
+  }
+  document.querySelectorAll('#qcard .opt').forEach(b => b.onclick = () => answer(+b.dataset.i));
+};
+
+function blankSentence(en, fill, ok) {
+  const parts = esc(en).split('( )');
+  const blank = fill ? `<span class="blank ${ok ? 'ok' : ''}">${esc(fill)}</span>` : '<span class="blank">&nbsp;</span>';
+  return parts.join(blank);
+}
+function catLabel(it) {
+  if (it.k === 'v') return `大問1形式 ・ ${it.q.cat}`;
+  if (it.k === 'g') return `文法 ・ ${it.u.icon} ${it.u.title}`;
+  return '単語カード ・ 意味をえらぼう';
+}
+function vocabQ(it) {
+  return `<div class="qlabel">${catLabel(it)}</div>
+    <div class="sentence">${blankSentence(it.q.en)}</div>
+    <div class="opts">${it.order.map((oi, n) => `<button class="opt" data-i="${oi}"><span class="n">${n + 1}</span><span class="t">${esc(optText(it.q.opts[oi]))}</span></button>`).join('')}</div>
+    <div id="after"></div>`;
+}
+function grammarQ(it) {
+  return `<div class="qlabel">${catLabel(it)}</div>
+    <div class="sentence">${blankSentence(it.q.q)}</div>
+    <div class="opts">${it.order.map((oi, n) => `<button class="opt" data-i="${oi}"><span class="n">${n + 1}</span><span class="t">${esc(it.q.opts[oi])}</span></button>`).join('')}</div>
+    <div id="after"></div>`;
+}
+function judgeQ(it) {
+  return `<div class="qlabel">${catLabel(it)} ・ 正しい？まちがい？</div>
+    <div class="sentence">${esc(it.q.s)}</div>
+    <div class="muted">耳で聞いて自然かどうかも、ヒントになります ${sayBtn(it.q.s)}</div>
+    <div class="judge"><button class="opt" data-i="1">⭕ 正しい</button><button class="opt" data-i="0">❌ まちがいがある</button></div>
+    <div id="after"></div>`;
+}
+function cardQ(it) {
+  const w = WORDS[it.key];
+  return `<div class="qlabel">${catLabel(it)}</div>
+    <div class="cardq"><div class="w">${esc(w.w)}</div><div class="row" style="justify-content:center;margin-top:6px">${sayBtn(w.w)}<span class="chip gray">${POSNAME[w.pos]}</span></div></div>
+    <div class="opts">${it.choices.map((c, n) => `<button class="opt" data-i="${n}"><span class="n">${n + 1}</span><span class="t ja">${esc(c.ja)}</span></button>`).join('')}</div>
+    <div id="after"></div>`;
+}
+
+function wordCard(key, cls = '') {
+  const w = WORDS[key];
+  if (!w) return '';
+  const st = wordStatus(key);
+  return `<div class="wcard ${cls}">
+    <div class="wt"><span class="w">${esc(w.w)}</span>${sayBtn(w.w)}<span class="pos">${POSNAME[w.pos]}</span><span class="ja">${esc(w.ja)}</span>
+      <span class="spacer"></span>${S.deck[key] ? `<span class="chip ${st.cls}">${st.t}</span>` : `<button class="btn small" data-add="${esc(key)}">＋単語帳</button>`}</div>
+    <div class="def">${esc(w.en)}</div>
+    ${w.parts ? `<div class="parts">🧬 ${esc(w.parts)}</div>` : ''}
+    ${w.col ? `<div class="col">💬 <span class="en">${esc(w.col)}</span> ${sayBtn(w.col)} ${esc(w.colJa)}</div>` : ''}
+  </div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-add]');
+  if (!b) return;
+  addCard(b.dataset.add); save();
+  const st = wordStatus(b.dataset.add);
+  b.outerHTML = `<span class="chip ${st.cls}">${st.t}</span>`;
+});
+
+function answer(i) {
+  const it = Q.items[Q.i];
+  if (it.done) return;
+  it.done = true;
+  const btns = [...document.querySelectorAll('#qcard .opt')];
+  let ok, html = '';
+  if (it.k === 'v') {
+    ok = i === 0;
+    recordQ(it.q.id, ok);
+    btns.forEach(b => { const bi = +b.dataset.i; b.classList.add(bi === 0 ? 'ok' : bi === i ? 'ng' : 'dim'); });
+    const ansKey = optKey(it.q.opts[0]), pickKey = optKey(it.q.opts[i]);
+    if (!ok) { addCard(ansKey, true); addCard(pickKey, true); }
+    document.querySelector('#qcard .sentence').innerHTML = blankSentence(it.q.en, optText(it.q.opts[0]), true);
+    const full = it.q.en.replace('( )', optText(it.q.opts[0]));
+    html = `<div class="result ${ok ? 'ok' : 'ng'}">
+      <div class="head">${ok ? '⭕ 正解！' : '❌ ざんねん'}　<span class="en">${esc(optText(it.q.opts[0]))}</span></div>
+      <div class="row">${sayBtn(full)}<span class="jtrans">${esc(it.q.ja)}</span></div>
+      <div class="hint"><b>🔎 ヒントの見つけ方</b><br>${esc(it.q.hint)}</div>
+      ${!ok ? '<div class="muted">正解と、えらんだ単語を単語帳に入れました。</div>' : ''}
+      <h3>選択肢の単語（ぜんぶ準1級レベル）</h3>
+      <div class="wlist">${it.q.opts.map((o, oi) => wordCard(optKey(o), oi === 0 ? 'correct' : (oi === i ? 'picked' : ''))).join('')}</div>
+    </div>`;
+  } else if (it.k === 'g') {
+    if (it.q.t === 'judge') {
+      ok = (i === 1) === it.q.ok;
+      btns.forEach(b => { const bi = +b.dataset.i; const right = (bi === 1) === it.q.ok; b.classList.add(right ? 'ok' : bi === i ? 'ng' : 'dim'); });
+      html = `<div class="result ${ok ? 'ok' : 'ng'}">
+        <div class="head">${ok ? '⭕ 正解！' : '❌ ざんねん'}　この文は${it.q.ok ? '正しい' : 'まちがい'}</div>
+        ${it.q.fix ? `<div class="muted">正しい文</div><div class="fix">${esc(it.q.fix)} ${sayBtn(it.q.fix)}</div>` : ''}
+        <div class="hint"><b>📏 ルール</b><br>${it.q.exp}</div>
+        ${rulesBox(it.u)}
+      </div>`;
+    } else {
+      ok = i === 0;
+      btns.forEach(b => { const bi = +b.dataset.i; b.classList.add(bi === 0 ? 'ok' : bi === i ? 'ng' : 'dim'); });
+      document.querySelector('#qcard .sentence').innerHTML = blankSentence(it.q.q, it.q.opts[0], true);
+      const full = it.q.q.replace('( )', it.q.opts[0]);
+      html = `<div class="result ${ok ? 'ok' : 'ng'}">
+        <div class="head">${ok ? '⭕ 正解！' : '❌ ざんねん'}　<span class="en">${esc(it.q.opts[0])}</span></div>
+        <div class="row">${sayBtn(full)}<span class="jtrans">${esc(it.q.ja || '')}</span></div>
+        <div class="hint"><b>📏 ルール</b><br>${it.q.exp}</div>
+        ${rulesBox(it.u)}
+      </div>`;
+    }
+    recordQ(it.id, ok);
+  } else {
+    const w = WORDS[it.key];
+    ok = it.choices[i].w === w.w;
+    gradeCard(it.key, ok);
+    btns.forEach((b, n) => b.classList.add(it.choices[n].w === w.w ? 'ok' : n === i ? 'ng' : 'dim'));
+    const c = S.deck[it.key];
+    html = `<div class="result ${ok ? 'ok' : 'ng'}">
+      <div class="head">${ok ? '⭕ 正解！' : '❌ もう一度あした'}</div>
+      ${ok ? `<div class="muted">次の復習は ${INTERVALS[c.box]}日後${c.box >= MASTER_BOX ? '（覚えた！）' : ''}</div>` : '<div class="muted">あしたまた出ます。</div>'}
+      <div class="wlist">${wordCard(it.key, 'correct')}</div>
+    </div>`;
+  }
+  Q.results.push({ it, ok, pick: i });
+  save();
+  const last = Q.i + 1 >= Q.items.length;
+  document.getElementById('after').innerHTML = html + `<button class="btn primary big next" id="next">${last ? '結果を見る' : '次へ →'}</button>`;
+  document.getElementById('next').onclick = () => { Q.i++; routes.quiz(); };
+  document.getElementById('next').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function rulesBox(u) {
+  return `<details class="rules"><summary>${u.icon} 「${esc(u.title)}」のルールを見る</summary>${u.rules.map(r => `<div class="rule"><div class="h">${r.h}</div><div class="b">${r.b}</div></div>`).join('')}</details>`;
+}
+document.addEventListener('keydown', e => {
+  if (location.hash !== '#quiz' || !Q) return;
+  const nb = document.getElementById('next');
+  if ((e.key === 'Enter' || e.key === ' ') && nb) { e.preventDefault(); nb.click(); return; }
+  const n = parseInt(e.key, 10);
+  const btns = document.querySelectorAll('#qcard .opt');
+  if (n >= 1 && n <= btns.length && !nb) btns[n - 1].click();
+});
+
+function showQuizEnd() {
+  clearInterval(timerId);
+  const n = Q.results.length, ok = Q.results.filter(r => r.ok).length;
+  markDay(n); save();
+  const sec = Math.round((Date.now() - Q.start) / 1000);
+  const miss = Q.results.filter(r => !r.ok);
+  let extra = '';
+  if (Q.opt.mock) {
+    S.mocks.push({ t: Date.now(), ok, n, sec }); save();
+    const goal = Math.ceil(n * 0.7);
+    extra = `<p>${ok >= goal ? '🎉 目標の7割をこえました！' : `目標は ${goal}問（7割）。まちがえた単語は単語帳に入っています。`}<br>時間：${Math.floor(sec / 60)}分${sec % 60}秒（本番は大問1をおよそ10〜12分でとけると安心）</p>`;
+  }
+  const missHtml = miss.map(r => {
+    const it = r.it;
+    if (it.k === 'v') return `<li><span class="en">${esc(it.q.en.replace('( )', '[' + optText(it.q.opts[0]) + ']'))}</span><br><span class="muted">${esc(it.q.hint)}</span></li>`;
+    if (it.k === 'g') return `<li><span class="en">${esc(it.q.t === 'judge' ? (it.q.fix || it.q.s) : it.q.q.replace('( )', '[' + it.q.opts[0] + ']'))}</span><br><span class="muted">${it.q.exp}</span></li>`;
+    const w = WORDS[it.key]; return `<li><span class="en">${esc(w.w)}</span>　${esc(w.ja)}</li>`;
+  }).join('');
+  const back = Q.opt.back || 'home';
+  const retry = miss.length ? miss.map(r => { const c = Object.assign({}, r.it); delete c.done; return c; }) : null;
+  $app.innerHTML = `${header('結果', back)}
+    <div class="card score">
+      <div class="num">${ok} / ${n}</div>
+      <div>${ok === n ? 'パーフェクト！ 🎉' : ok / n >= 0.7 ? 'いい調子！' : 'まちがえたところが、のびしろです 💪'}</div>
+      ${extra}
+      ${Q.opt.quest ? `<p class="muted">🔥 連続 ${streak()} 日目</p>` : ''}
+    </div>
+    ${miss.length ? `<div class="card"><h2>まちがえた問題</h2><ol class="mistakes">${missHtml}</ol>
+      <button class="btn primary big" id="retry">まちがえた問題だけもう一度</button></div>` : ''}
+    <button class="btn big" data-go="${back}">もどる</button>`;
+  if (retry) {
+    const title = Q.title;
+    document.getElementById('retry').onclick = () => startQuiz(title + '（やり直し）', retry, { back });
+  }
+};
+
+// ---------- 語彙問題 ----------
+routes.vocab = () => {
+  const cats = ['動詞', '名詞', '形容詞', '副詞'];
+  const stat = cat => {
+    const qs = VOCAB_QS.filter(q => q.cat === cat);
+    const ok = qs.filter(q => S.qs[q.id] && S.qs[q.id].lastOk).length;
+    return { qs, ok };
+  };
+  const wrongs = VOCAB_QS.filter(q => S.qs[q.id] && !S.qs[q.id].lastOk);
+  $app.innerHTML = `${header('📝 語彙問題（大問1形式）')}
+    <div class="card"><p style="margin:0">本番の大問1は<b>18問</b>。「文の中のヒント」から空所に入る単語を考えます。<br>
+    とき終わったら、<b>まちがいの選択肢も全部</b>チェック。準1級では、まちがいの選択肢の単語が別の問題の正解になります。</p></div>
+    <div class="list">
+      <button class="item" id="mix"><span class="ic">🎲</span><span style="flex:1"><b>ミックス 10問</b><small>まだといていない問題・まちがえた問題を優先</small></span></button>
+      ${cats.map(c => { const s = stat(c); return `<button class="item" data-cat="${c}"><span class="ic">${{ 動詞: '🏃', 名詞: '📦', 形容詞: '🎨', 副詞: '⚡' }[c]}</span><span style="flex:1"><b>${c}</b><small>${s.ok} / ${s.qs.length} 正解ずみ</small><div class="prog"><i style="width:${s.ok / s.qs.length * 100}%"></i></div></span></button>`; }).join('')}
+      <button class="item" id="wrong" ${wrongs.length ? '' : 'disabled'}><span class="ic">🔁</span><span style="flex:1"><b>まちがえた問題</b><small>${wrongs.length}問</small></span></button>
+    </div>`;
+  const nonPhrasal = VOCAB_QS.filter(q => q.cat !== '句動詞');
+  document.getElementById('mix').onclick = () => startQuiz('語彙ミックス', pickVocab(nonPhrasal, 10).map(q => ({ k: 'v', q })), { back: 'vocab' });
+  document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+    const c = b.dataset.cat;
+    startQuiz('語彙 ・ ' + c, pickVocab(VOCAB_QS.filter(q => q.cat === c), 10).map(q => ({ k: 'v', q })), { back: 'vocab' });
+  });
+  document.getElementById('wrong').onclick = () => startQuiz('まちがえた問題', shuffle(wrongs).slice(0, 10).map(q => ({ k: 'v', q })), { back: 'vocab' });
+};
+
+// ---------- 句動詞 ----------
+routes.phrasal = () => {
+  const qs = VOCAB_QS.filter(q => q.cat === '句動詞');
+  const ok = qs.filter(q => S.qs[q.id] && S.qs[q.id].lastOk).length;
+  $app.innerHTML = `${header('🧲 句動詞')}
+    <div class="card"><p style="margin:0">大問1の最後の数問は<b>句動詞</b>（動詞＋up / out / off など）です。<br>
+    丸暗記より、<b>うしろの小さなことばのイメージ</b>をつかむと、初めて見る句動詞も意味が予想できます。</p></div>
+    <div class="card"><h2>小さなことばのイメージ</h2><div class="particles">
+      ${PARTICLES.map(p => `<div class="p"><b>${p.p}</b>　${p.img}<br><span class="muted">${p.ex}</span></div>`).join('')}
+    </div></div>
+    <button class="btn primary big" id="go">句動詞の問題をとく（10問）</button>
+    <p class="muted" style="text-align:center">${ok} / ${qs.length} 正解ずみ</p>`;
+  document.getElementById('go').onclick = () => startQuiz('句動詞', pickVocab(qs, 10).map(q => ({ k: 'v', q })), { back: 'phrasal' });
+};
+
+// ---------- 文法 ----------
+routes.grammar = (id) => {
+  if (id) return grammarUnit(id);
+  $app.innerHTML = `${header('🧠 文法ルール')}
+    <div class="card"><p style="margin:0">準1級に「文法だけの問題」はありません。でも文法は、<b>長い文を正しく読む</b>ためと、<b>英作文で減点されない</b>ために必要です。<br>
+    英語を耳で知っているなら、ゼロから覚える必要はありません。<b>「なんとなく」に名前をつける</b>だけで、ぐんと使いやすくなります。</p></div>
+    <div class="list">${GRAMMAR.map((u, n) => { const d = unitProgress(u); return `<button class="item" data-go="grammar/${u.id}"><span class="ic">${u.icon}</span><span style="flex:1"><b>${n + 1}. ${u.title}</b><small>${d} / ${u.qs.length} 正解</small><div class="prog"><i style="width:${d / u.qs.length * 100}%"></i></div></span></button>`; }).join('')}</div>`;
+};
+function grammarUnit(id) {
+  const u = GRAMMAR.find(x => x.id === id);
+  if (!u) return go('grammar');
+  $app.innerHTML = `${header(u.icon + ' ' + u.title, 'grammar')}
+    <div class="card"><h3 style="margin-top:0">🎯 試験のどこで使う？</h3><p style="margin:0">${u.why}</p>
+    <h3>👂 感覚でいうと</h3><p style="margin:0">${u.feel}</p></div>
+    <div class="card"><h2>📏 ルール</h2>${u.rules.map(r => `<div class="rule"><div class="h">${r.h}</div><div class="b">${r.b}</div></div>`).join('')}</div>
+    <button class="btn primary big" id="go">問題をとく（${u.qs.length}問）</button>`;
+  document.getElementById('go').onclick = () => startQuiz(u.title, u.qs.map((q, i) => ({ k: 'g', u, q, id: u.id + '-' + i })), { back: 'grammar/' + u.id });
+}
+
+// ---------- 語根ラボ ----------
+routes.roots = () => {
+  const groups = [['頭', '頭（前につく部品）'], ['根', '根（意味の中心）'], ['尾', '尾（品詞がわかる部品）']];
+  $app.innerHTML = `${header('🧬 語根ラボ')}
+    <div class="card"><p style="margin:0">準1級の単語は長くてむずかしそうに見えますが、多くは<b>部品の組み合わせ</b>です。<br>
+    例：<span class="en"><b>in</b>＋<b>evit</b>＋<b>able</b></span> ＝ 〜でない＋さける＋できる ＝ <b>さけられない</b>（inevitable）<br>
+    <span class="star" style="color:var(--gold)">★</span> はこのアプリの問題に出る単語です（タップで発音）。</p></div>
+    ${groups.map(([t, name]) => `<h2>${name}</h2>${ROOTS.filter(r => r.t === t).map(r => `
+      <div class="card root"><div class="row"><span class="r">${esc(r.r)}</span><span>＝ <b>${esc(r.m)}</b></span></div>
+      <div class="ex">${r.ex.map(([w, m]) => `<div><button class="say" data-say="${esc(w)}" style="width:26px;height:26px;font-size:12px">🔊</button> <span class="en">${esc(w)}</span> ${WORDS[w] ? '<span class="star">★</span>' : ''}　<span class="muted">${esc(m)}</span></div>`).join('')}</div></div>`).join('')}`).join('')}`;
+};
+
+// ---------- 単語帳 ----------
+let wordsTab = 'all', wordsQuery = '';
+routes.words = () => {
+  const due = dueCards();
+  $app.innerHTML = `${header('📚 単語帳')}
+    <div class="card"><p style="margin:0">問題でまちがえた単語は自動でここに入ります。<b>1日後 → 3日後 → 7日後 → 14日後</b>と、忘れかけたころにもう一度出るので、少ない回数で長く覚えられます。4回続けて正解で「覚えた」。</p>
+    <div class="row" style="margin-top:10px"><button class="btn primary" id="rev" ${due.length ? '' : 'disabled'}>きょうの復習（${due.length}枚）</button>
+    <button class="btn" id="extra">先取り練習（10枚）</button></div></div>
+    <input class="search" id="q" placeholder="単語・意味でさがす" value="${esc(wordsQuery)}">
+    <div class="tabs">${[['all', 'ぜんぶ'], ['deck', '単語帳'], ['learning', '練習中'], ['master', '覚えた'], ['動', '動詞'], ['名', '名詞'], ['形', '形容詞'], ['副', '副詞'], ['句', '句動詞']].map(([k, n]) => `<button data-tab="${k}" class="${wordsTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="wlist" id="wl"></div>`;
+  const draw = () => {
+    const q = wordsQuery.toLowerCase();
+    const list = Object.values(WORDS).filter(w => {
+      const c = S.deck[w.w];
+      if (wordsTab === 'deck' && !c) return false;
+      if (wordsTab === 'learning' && !(c && c.box < MASTER_BOX)) return false;
+      if (wordsTab === 'master' && !(c && c.box >= MASTER_BOX)) return false;
+      if (POSNAME[wordsTab] && w.pos !== wordsTab) return false;
+      return !q || w.w.includes(q) || w.ja.includes(q);
+    });
+    document.getElementById('wl').innerHTML = list.length ? list.map(w => wordCard(w.w)).join('') : '<p class="muted">該当する単語はありません。</p>';
+  };
+  draw();
+  document.getElementById('q').oninput = e => { wordsQuery = e.target.value.trim(); draw(); };
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { wordsTab = b.dataset.tab; routes.words(); });
+  document.getElementById('rev').onclick = () => startQuiz('単語の復習', due.map(k => ({ k: 'c', key: k })), { back: 'words' });
+  document.getElementById('extra').onclick = () => {
+    // まだ単語帳にない単語 → 練習中の単語の順に
+    const fresh = shuffle(Object.keys(WORDS).filter(k => !S.deck[k]));
+    const learning = shuffle(Object.keys(S.deck).filter(k => S.deck[k].box < MASTER_BOX && !due.includes(k)));
+    const keys = [...fresh, ...learning].slice(0, 10);
+    keys.forEach(k => addCard(k, true));
+    startQuiz('先取り練習', keys.map(k => ({ k: 'c', key: k })), { back: 'words' });
+  };
+};
+
+// ---------- ミニ模試 ----------
+routes.mock = () => {
+  const best = S.mocks.length ? Math.max(...S.mocks.map(m => m.ok)) : null;
+  $app.innerHTML = `${header('⏱️ ミニ模試')}
+    <div class="card"><p style="margin:0">本番の<b>大問1（短文の語句空所補充）と同じ18問</b>（単語14問＋句動詞4問）を、時間をはかってときます。<br>
+    目標は<b>7割（13問）以上</b>、時間は<b>10〜12分</b>。大問1を早くとけると、長文と英作文に時間を回せます。</p>
+    ${S.mocks.length ? `<h3>これまでの記録</h3><p style="margin:0">${S.mocks.slice(-5).map(m => `${dateKey(m.t)}：<b>${m.ok}/${m.n}</b>（${Math.floor(m.sec / 60)}分${m.sec % 60}秒）`).join('<br>')}<br>ベスト：<b>${best}/18</b></p>` : ''}</div>
+    <button class="btn primary big" id="go">スタート</button>
+    <p class="muted">※ 問題は本番の形式にそろえたオリジナル問題です。</p>`;
+  document.getElementById('go').onclick = () => {
+    const words = shuffle(VOCAB_QS.filter(q => q.cat !== '句動詞')).slice(0, 14);
+    const phr = shuffle(VOCAB_QS.filter(q => q.cat === '句動詞')).slice(0, 4);
+    startQuiz('ミニ模試', [...words, ...phr].map(q => ({ k: 'v', q })), { back: 'mock', mock: true, timed: true });
+  };
+};
+
+// ---------- 学び方ガイド ----------
+routes.guide = () => {
+  $app.innerHTML = `${header('🧭 学び方ガイド')}
+  <div class="card guide">
+    <h2>このアプリの考え方</h2>
+    <p>小さいころに英語圏で育った子は、<b>「聞いて意味をつかむ力」</b>が強い一方、<b>「文字で学ぶ単語」</b>と<b>「ルールの名前」</b>が空白になりがちです。<br>
+    長文は読めるのに語彙・文法問題ができないのは、まさにこのパターン。だから、</p>
+    <ol>
+      <li><b>本番形式の問題をとく</b>（まず自分の感覚で答える）</li>
+      <li><b>解説で「なぜ」を知る</b>（文中のヒントの見つけ方・ルールの名前）</li>
+      <li><b>まちがえた単語を「間隔をあけて」復習</b>（1→3→7→14日後）</li>
+    </ol>
+    <p>という<b>「問題 → 解説 → 復習」のサイクル</b>を毎日回します。ご提案の「問題を解きながら学ぶ」スタイルが、このタイプのお子さんには最も合っています。ただし、それだけだと<b>単語が定着しない</b>ので、復習の仕組みを組みこんでいます。</p>
+
+    <h2>準1級で何が問われるか</h2>
+    <table>
+      <tr><th>パート</th><th>中身</th><th>このアプリでの対策</th></tr>
+      <tr><td>大問1 語彙（18問）</td><td>むずかしい単語・句動詞の4択</td><td>📝語彙問題・🧲句動詞・⏱️ミニ模試・📚単語帳</td></tr>
+      <tr><td>大問2 長文の空所</td><td>つなぎことば（However など）や内容の空所</td><td>🧠文法ユニット10「つなぎことば」</td></tr>
+      <tr><td>大問3 長文の内容一致</td><td>長い文章を読んで答える</td><td>得意分野。🧠関係詞・分詞・無生物主語で精度アップ</td></tr>
+      <tr><td>英作文（要約・意見）</td><td>まとまった英文を書く</td><td>🧠ユニット12「減点されないルール」・ユニット5・9</td></tr>
+      <tr><td>リスニング・面接</td><td>聞く・話す</td><td>得意分野。🔊で単語の発音もいっしょに覚える</td></tr>
+    </table>
+    <p class="muted">準1級に「文法だけの4択問題」はありません。いちばんの壁は<b>語彙（大問1）</b>なので、このアプリは語彙に一番力を入れています。</p>
+
+    <h2>なぜ「まちがいの選択肢」まで学ぶのか</h2>
+    <p>準1級の選択肢は、4つとも準1級レベルの単語です。1問で<b>4語</b>ふれられるので、正解だけ見て終わるのはもったいない。解説画面では全部の選択肢に意味・語根・よく使うフレーズをつけています。</p>
+
+    <h2>なぜ「語根」なのか</h2>
+    <p>準1級の単語は、日本語訳も小学生にはむずかしいもの（「緩和する」「放棄する」など）が多いです。そこで、<b>やさしい日本語＋やさしい英語の説明＋部品の意味</b>の3つで覚えます。<span class="en">pre-</span>（前に）や <span class="en">-able</span>（できる）を知っていれば、初めて見る単語も予想できます。</p>
+
+    <h2>文法は「名前をつける」だけ</h2>
+    <p>耳で英語を覚えた子は、正しい文を「なんとなく自然」と感じられます。文法ユニットでは、その感覚に<b>ルールの名前</b>をつけ、<b>「正しい？まちがい？」判定問題</b>で感覚とルールをつなげます。文法書を1から読むより、ずっと速く進みます。</p>
+
+    <h2>1週間の使い方（目安）</h2>
+    <table>
+      <tr><th>毎日（15分）</th><td>ホームの「きょうのクエスト」だけ。復習カード → 語彙5問 → 文法3問。</td></tr>
+      <tr><th>週2回（+10分）</th><td>語根ラボを1グループ読む。句動詞を10問。</td></tr>
+      <tr><th>週末（15分）</th><td>ミニ模試で18問。まちがえた問題をもう一度。</td></tr>
+    </table>
+    <p>おうちの方は、ホーム画面の「連続日数」「覚えた単語」を見て、ほめてあげてください。<b>続けることがいちばんの近道</b>です。</p>
+
+    <h2>このアプリの外でやるとよいこと</h2>
+    <ul>
+      <li><b>過去問</b>：英検の公式サイトで過去3回分が公開されています。月に1回、本番形式で時間をはかってとき、まちがえた単語をこのアプリの単語帳に入れていきましょう（単語帳の「＋単語帳」から）。</li>
+      <li><b>英作文</b>：意見文は、ユニット12の型（主張→理由2つ→まとめ）で書き、だれかに見てもらうのが効果的です。</li>
+      <li><b>読書</b>：興味のあるテーマの英語の本・記事を読む習慣は、長文と語彙の両方にききます。</li>
+    </ul>
+  </div>
+  <div class="card"><h2>データ</h2><p class="muted">学習記録はこの端末のブラウザに保存されます（ほかの端末とは共有されません）。</p>
+  <button class="btn" id="reset">学習記録をすべて消す</button></div>`;
+  document.getElementById('reset').onclick = () => {
+    if (!confirm('学習記録・単語帳をすべて消します。よろしいですか？')) return;
+    localStorage.removeItem(KEY); location.hash = ''; location.reload();
+  };
+};
+
+render();
+})();
