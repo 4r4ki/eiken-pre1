@@ -289,7 +289,19 @@ function cardQ(it) {
     <div id="after"></div>`;
 }
 
-function wordCard(key, cls = '') {
+function wordMore(w) {
+  const rows = [];
+  if (w.mem) rows.push(`<div class="mrow"><b>🧠 覚え方</b>${esc(w.mem)}</div>`);
+  if (w.ex) rows.push(`<div class="mrow"><b>📖 例文</b><span class="en">${esc(w.ex)}</span> ${sayBtn(w.ex)}<br><span class="muted">${esc(w.exJa)}</span></div>`);
+  const rel = [];
+  if (w.fam) rel.push(`<div><span class="tag">仲間</span>${esc(w.fam)}</div>`);
+  if (w.syn) rel.push(`<div><span class="tag">≒ 似た意味</span><span class="en">${esc(w.syn)}</span></div>`);
+  if (w.ant) rel.push(`<div><span class="tag">⇔ 反対</span><span class="en">${esc(w.ant)}</span></div>`);
+  if (rel.length) rows.push(`<div class="mrow"><b>🔗 関連する単語</b>${rel.join('')}</div>`);
+  if (w.note) rows.push(`<div class="mrow warn"><b>⚠️ 注意・使い方</b>${esc(w.note)}</div>`);
+  return rows.join('');
+}
+function wordCard(key, cls = '', open = false) {
   const w = WORDS[key];
   if (!w) return '';
   const st = wordStatus(key);
@@ -299,6 +311,7 @@ function wordCard(key, cls = '') {
     <div class="def">${esc(w.en)}</div>
     ${w.parts ? `<div class="parts">🧬 ${esc(w.parts)}</div>` : ''}
     ${w.col ? `<div class="col">💬 <span class="en">${esc(w.col)}</span> ${sayBtn(w.col)} ${esc(w.colJa)}</div>` : ''}
+    ${w.mem ? `<details class="more"${open ? ' open' : ''}><summary>覚え方・例文・関連する単語</summary>${wordMore(w)}</details>` : ''}
   </div>`;
 }
 document.addEventListener('click', e => {
@@ -325,11 +338,16 @@ function answer(i) {
     const full = it.q.en.replace('( )', optText(it.q.opts[0]));
     html = `<div class="result ${ok ? 'ok' : 'ng'}">
       <div class="head">${ok ? '⭕ 正解！' : '❌ ざんねん'}　<span class="en">${esc(optText(it.q.opts[0]))}</span></div>
-      <div class="row">${sayBtn(full)}<span class="jtrans">${esc(it.q.ja)}</span></div>
-      <div class="hint"><b>🔎 ヒントの見つけ方</b><br>${esc(it.q.hint)}</div>
+      <div class="steps">
+        <div class="step"><span class="sn">1</span><div><b>文の意味をつかむ</b> ${sayBtn(full)}<br>${esc(it.q.ja)}</div></div>
+        <div class="step"><span class="sn">2</span><div><b>ヒントになることばを見つける</b><br>${esc(it.q.hint)}</div></div>
+        ${it.q.why ? `<div class="step"><span class="sn">3</span><div><b>ほかの選択肢を消す（消去法）</b>
+          ${it.q.opts.slice(1).map((o, n) => `<div class="elim ${n + 1 === i ? 'picked' : ''}"><span class="x">✕</span><span><span class="en">${esc(optText(o))}</span>（${esc((WORDS[optKey(o)] || {}).ja || '')}）${n + 1 === i ? '<span class="chip ng">あなたの答え</span>' : ''}<br>${esc(it.q.why[n])}</span></div>`).join('')}
+        </div></div>` : ''}
+      </div>
       ${!ok ? '<div class="muted">正解と、えらんだ単語を単語帳に入れました。</div>' : ''}
       <h3>選択肢の単語（ぜんぶ準1級レベル）</h3>
-      <div class="wlist">${it.q.opts.map((o, oi) => wordCard(optKey(o), oi === 0 ? 'correct' : (oi === i ? 'picked' : ''))).join('')}</div>
+      <div class="wlist">${it.q.opts.map((o, oi) => wordCard(optKey(o), oi === 0 ? 'correct' : (oi === i ? 'picked' : ''), oi === 0 || oi === i)).join('')}</div>
     </div>`;
   } else if (it.k === 'g') {
     if (it.q.t === 'judge') {
@@ -339,6 +357,9 @@ function answer(i) {
         <div class="head">${ok ? '⭕ 正解！' : '❌ ざんねん'}　この文は${it.q.ok ? '正しい' : 'まちがい'}</div>
         ${it.q.fix ? `<div class="muted">正しい文</div><div class="fix">${esc(it.q.fix)} ${sayBtn(it.q.fix)}</div>` : ''}
         <div class="hint"><b>📏 ルール</b><br>${it.q.exp}</div>
+        ${it.q.why ? `<div class="steps"><div class="step"><span class="sn">✕</span><div><b>ほかの選択肢がちがう理由</b>
+          ${it.q.opts.slice(1).map((o, n) => `<div class="elim ${n + 1 === i ? 'picked' : ''}"><span class="x">✕</span><span><span class="en">${esc(o)}</span>${n + 1 === i ? '<span class="chip ng">あなたの答え</span>' : ''}<br>${esc(it.q.why[n])}</span></div>`).join('')}
+        </div></div></div>` : ''}
         ${rulesBox(it.u)}
       </div>`;
     } else {
@@ -350,6 +371,9 @@ function answer(i) {
         <div class="head">${ok ? '⭕ 正解！' : '❌ ざんねん'}　<span class="en">${esc(it.q.opts[0])}</span></div>
         <div class="row">${sayBtn(full)}<span class="jtrans">${esc(it.q.ja || '')}</span></div>
         <div class="hint"><b>📏 ルール</b><br>${it.q.exp}</div>
+        ${it.q.why ? `<div class="steps"><div class="step"><span class="sn">✕</span><div><b>ほかの選択肢がちがう理由</b>
+          ${it.q.opts.slice(1).map((o, n) => `<div class="elim ${n + 1 === i ? 'picked' : ''}"><span class="x">✕</span><span><span class="en">${esc(o)}</span>${n + 1 === i ? '<span class="chip ng">あなたの答え</span>' : ''}<br>${esc(it.q.why[n])}</span></div>`).join('')}
+        </div></div></div>` : ''}
         ${rulesBox(it.u)}
       </div>`;
     }
@@ -363,7 +387,7 @@ function answer(i) {
     html = `<div class="result ${ok ? 'ok' : 'ng'}">
       <div class="head">${ok ? '⭕ 正解！' : '❌ もう一度あした'}</div>
       ${ok ? `<div class="muted">次の復習は ${INTERVALS[c.box]}日後${c.box >= MASTER_BOX ? '（覚えた！）' : ''}</div>` : '<div class="muted">あしたまた出ます。</div>'}
-      <div class="wlist">${wordCard(it.key, 'correct')}</div>
+      <div class="wlist">${wordCard(it.key, 'correct', true)}</div>
     </div>`;
   }
   Q.results.push({ it, ok, pick: i });
@@ -373,8 +397,11 @@ function answer(i) {
   document.getElementById('next').onclick = () => { Q.i++; routes.quiz(); };
   document.getElementById('next').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
+function tipsHtml(u) {
+  return u.tips && u.tips.length ? `<div class="tips"><b>💡 覚え方のコツ</b><ul>${u.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '';
+}
 function rulesBox(u) {
-  return `<details class="rules"><summary>${u.icon} 「${esc(u.title)}」のルールを見る</summary>${u.rules.map(r => `<div class="rule"><div class="h">${r.h}</div><div class="b">${r.b}</div></div>`).join('')}</details>`;
+  return `<details class="rules"><summary>${u.icon} 「${esc(u.title)}」のルールと覚え方を見る</summary>${u.rules.map(r => `<div class="rule"><div class="h">${r.h}</div><div class="b">${r.b}</div></div>`).join('')}${tipsHtml(u)}</details>`;
 }
 document.addEventListener('keydown', e => {
   if (location.hash !== '#quiz' || !Q) return;
@@ -477,6 +504,8 @@ function grammarUnit(id) {
     <div class="card"><h3 style="margin-top:0">🎯 試験のどこで使う？</h3><p style="margin:0">${u.why}</p>
     <h3>👂 感覚でいうと</h3><p style="margin:0">${u.feel}</p></div>
     <div class="card"><h2>📏 ルール</h2>${u.rules.map(r => `<div class="rule"><div class="h">${r.h}</div><div class="b">${r.b}</div></div>`).join('')}</div>
+    ${u.tips && u.tips.length ? `<div class="card">${tipsHtml(u)}</div>` : ''}
+    ${u.ex && u.ex.length ? `<div class="card"><h2>📖 例文（🔊で聞いてみよう）</h2>${u.ex.map(([e, j]) => `<div class="exrow">${sayBtn(e)}<div><span class="en">${esc(e)}</span><br><span class="muted">${esc(j)}</span></div></div>`).join('')}</div>` : ''}
     <button class="btn primary big" id="go">問題をとく（${u.qs.length}問）</button>`;
   document.getElementById('go').onclick = () => startQuiz(u.title, u.qs.map((q, i) => ({ k: 'g', u, q, id: u.id + '-' + i })), { back: 'grammar-' + u.id });
 }

@@ -19,7 +19,7 @@ const GRAMMAR = [
       { t: 'choice', q: 'By the time we arrived at the station, the train ( ).', ja: '私たちが駅に着いたときには、電車はもう出てしまっていた。', opts: ['had already left', 'has already left', 'already leaves', 'is leaving'], exp: '「着いた（過去）」よりもっと前に出発 → had＋過去分詞（過去完了）。' },
       { t: 'judge', s: 'I have visited Kyoto last year.', ok: false, fix: 'I visited Kyoto last year.', exp: 'last year（はっきりした過去）があるときは、現在完了ではなく過去形。' },
       { t: 'judge', s: 'She has been practicing the piano since this morning.', ok: true, exp: '朝から今までずっと練習している → have been ～ing でOK。' },
-      { t: 'choice', q: 'Ken ( ) to Canada three times, so he knows a lot about the country.', ja: 'ケンはカナダに3回行ったことがあるので、その国にくわしい。', opts: ['has been', 'went', 'is going', 'goes'], exp: '「3回（経験）」＋今くわしい（今とつながる）→ has been to ~（〜に行ったことがある）。' },
+      { t: 'choice', q: 'Ken ( ) to Canada three times so far, so he knows a lot about the country.', ja: 'ケンは今までにカナダに3回行ったことがあるので、その国にくわしい。', opts: ['has been', 'went', 'is going', 'goes'], exp: 'so far（今までに）＋3回（経験）→ 現在完了。has been to ~ は「〜に行ったことがある」。' },
     ],
   },
   {
