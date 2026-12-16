@@ -24,6 +24,16 @@ function optKey(o) {
   return [p[0], p[0].replace(/ied$/, 'y'), p[0].replace(/ed$/, ''), p[0].replace(/d$/, '')].find(k => WORDS[k]) || p[0];
 }
 
+// ページ内の確認ダイアログ（confirm() が使えない環境でも動くように）
+function ask(msg, yes, onYes) {
+  const d = document.createElement('div');
+  d.className = 'dlg';
+  d.innerHTML = `<div class="dlg-box"><p>${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-no>キャンセル</button><button class="btn primary" data-yes>${esc(yes)}</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('[data-no]').onclick = () => d.remove();
+  d.querySelector('[data-yes]').onclick = () => { d.remove(); onYes(); };
+}
+
 let toastTimer;
 function toast(msg) {
   const t = document.getElementById('toast');
@@ -123,7 +133,8 @@ window.addEventListener('hashchange', render);
 function render() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   const h = location.hash.slice(1) || 'home';
-  const [name, arg] = h.split('/');
+  const i = h.indexOf('-');
+  const name = i < 0 ? h : h.slice(0, i), arg = i < 0 ? '' : h.slice(i + 1);
   (routes[name] || routes.home)(arg);
   window.scrollTo(0, 0);
 }
@@ -224,9 +235,11 @@ routes.quiz = () => {
     <div class="bar"><i style="width:${pct}%"></i></div>
     <div class="card" id="qcard">${body}</div>`;
   document.getElementById('quit').onclick = () => {
-    if (Q.results.length && !confirm('とちゅうでやめますか？（ここまでの記録は保存されます）')) return;
-    if (Q.results.length) { markDay(Q.results.length); save(); }
-    const b = Q.opt.back || 'home'; Q = null; go(b);
+    const quit = () => {
+      if (Q.results.length) { markDay(Q.results.length); save(); }
+      const b = Q.opt.back || 'home'; Q = null; go(b);
+    };
+    if (Q.results.length) ask('とちゅうでやめますか？（ここまでの記録は保存されます）', 'やめる', quit); else quit();
   };
   if (Q.opt.timed) {
     const tick = () => {
@@ -455,7 +468,7 @@ routes.grammar = (id) => {
   $app.innerHTML = `${header('🧠 文法ルール')}
     <div class="card"><p style="margin:0">準1級に「文法だけの問題」はありません。でも文法は、<b>長い文を正しく読む</b>ためと、<b>英作文で減点されない</b>ために必要です。<br>
     英語を耳で知っているなら、ゼロから覚える必要はありません。<b>「なんとなく」に名前をつける</b>だけで、ぐんと使いやすくなります。</p></div>
-    <div class="list">${GRAMMAR.map((u, n) => { const d = unitProgress(u); return `<button class="item" data-go="grammar/${u.id}"><span class="ic">${u.icon}</span><span style="flex:1"><b>${n + 1}. ${u.title}</b><small>${d} / ${u.qs.length} 正解</small><div class="prog"><i style="width:${d / u.qs.length * 100}%"></i></div></span></button>`; }).join('')}</div>`;
+    <div class="list">${GRAMMAR.map((u, n) => { const d = unitProgress(u); return `<button class="item" data-go="grammar-${u.id}"><span class="ic">${u.icon}</span><span style="flex:1"><b>${n + 1}. ${u.title}</b><small>${d} / ${u.qs.length} 正解</small><div class="prog"><i style="width:${d / u.qs.length * 100}%"></i></div></span></button>`; }).join('')}</div>`;
 };
 function grammarUnit(id) {
   const u = GRAMMAR.find(x => x.id === id);
@@ -465,7 +478,7 @@ function grammarUnit(id) {
     <h3>👂 感覚でいうと</h3><p style="margin:0">${u.feel}</p></div>
     <div class="card"><h2>📏 ルール</h2>${u.rules.map(r => `<div class="rule"><div class="h">${r.h}</div><div class="b">${r.b}</div></div>`).join('')}</div>
     <button class="btn primary big" id="go">問題をとく（${u.qs.length}問）</button>`;
-  document.getElementById('go').onclick = () => startQuiz(u.title, u.qs.map((q, i) => ({ k: 'g', u, q, id: u.id + '-' + i })), { back: 'grammar/' + u.id });
+  document.getElementById('go').onclick = () => startQuiz(u.title, u.qs.map((q, i) => ({ k: 'g', u, q, id: u.id + '-' + i })), { back: 'grammar-' + u.id });
 }
 
 // ---------- 語根ラボ ----------
@@ -585,8 +598,11 @@ routes.guide = () => {
   <div class="card"><h2>データ</h2><p class="muted">学習記録はこの端末のブラウザに保存されます（ほかの端末とは共有されません）。</p>
   <button class="btn" id="reset">学習記録をすべて消す</button></div>`;
   document.getElementById('reset').onclick = () => {
-    if (!confirm('学習記録・単語帳をすべて消します。よろしいですか？')) return;
-    localStorage.removeItem(KEY); location.hash = ''; location.reload();
+    ask('学習記録・単語帳をすべて消します。よろしいですか？', '消す', () => {
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      Object.assign(S, { qs: {}, deck: {}, days: {}, mocks: [] });
+      go('home');
+    });
   };
 };
 

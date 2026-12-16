@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>英検準1級クエスト</title>
+<meta name="claude:search" content="英検準1級をめざす子ども向けの英語学習アプリ。本番の大問1と同じ形式の語彙・句動詞問題をとき、解説で文中のヒントや語根を学び、まちがえた単語を間隔をあけて復習する。文法ルールのユニット、語根ラボ、時間をはかるミニ模試もある。青と白のやさしいカード型の画面。">
 <meta name="description" content="英検準1級をめざす小学生のための、問題をときながら語彙・文法のルールを学ぶアプリ">
 <meta name="theme-color" content="#f4f7fb">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -164,6 +165,9 @@ input.search { width: 100%; font: inherit; padding: 10px 14px; border-radius: 12
 .particles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .particles .p { background: var(--card); border-radius: 12px; padding: 8px 10px; box-shadow: 0 0 0 1px var(--line) inset; font-size: 13px; }
 .particles .p b { font-family: var(--efont); font-size: 18px; color: var(--accent); }
+.dlg { position: fixed; inset: 0; background: rgba(20,30,50,.35); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.dlg-box { background: var(--card); border-radius: 18px; padding: 18px; max-width: 380px; width: 100%; }
+.dlg-box p { margin: 0 0 14px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 14px; z-index: 10; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.on { opacity: .92; }
 @media (max-width: 420px) {
