@@ -128,8 +128,15 @@ function pickVocab(pool, n) {
     else rest.push(q);
   });
   rest.sort((a, b) => S.qs[a.id].last - S.qs[b.id].last);
-  return shuffle([...shuffle(wrong), ...fresh, ...rest].slice(0, n));
+  return shuffle([...shuffle(wrong), ...shuffle(fresh), ...rest].slice(0, n));
 }
+
+// ---------- レベル ----------
+// lv 1 = 🌱 基礎（2級の上〜準1級の入り口）、それ以外 = 🔥 準1級
+const isBasic = q => q.lv === 1;
+const LV = { basic: '🌱 基礎', pre1: '🔥 準1級', all: 'ぜんぶ' };
+const inLv = (q, lv) => lv === 'all' || (lv === 'basic' ? isBasic(q) : !isBasic(q));
+const lvChip = x => (x.lv === 1 ? '<span class="chip lv1">🌱 基礎</span>' : '');
 
 // ---------- 画面切りかえ ----------
 const routes = {};
@@ -165,7 +172,7 @@ routes.home = () => {
     <h2>きょうのクエスト（約15分）</h2>
     <div class="plan">
       <span class="chip">🔁 単語の復習</span>
-      <span class="chip">📝 語彙 5問</span>
+      <span class="chip">📝 語彙 5問（🌱基礎2＋🔥準1級3）</span>
       <span class="chip">🧠 文法 3問</span>
     </div>
     <button class="btn primary big" id="startQuest">はじめる</button>
@@ -186,7 +193,9 @@ routes.home = () => {
 function startQuest() {
   const items = [];
   dueCards().slice(0, 10).forEach(k => items.push({ k: 'c', key: k }));
-  pickVocab(VOCAB_QS, 5).forEach(q => items.push({ k: 'v', q }));
+  const basic = pickVocab(VOCAB_QS.filter(isBasic), 2);
+  const pre1 = pickVocab(VOCAB_QS.filter(q => !isBasic(q)), 5 - basic.length);
+  [...basic, ...pre1].forEach(q => items.push({ k: 'v', q }));
   // 文法：まだ全問正解していない最初のユニットから
   const unit = GRAMMAR.find(u => unitProgress(u) < u.qs.length) || GRAMMAR[Math.floor(Math.random() * GRAMMAR.length)];
   const gq = unit.qs.map((q, i) => ({ u: unit, q, id: unit.id + '-' + i }))
@@ -257,7 +266,7 @@ function blankSentence(en, fill, ok) {
   return parts.join(blank);
 }
 function catLabel(it) {
-  if (it.k === 'v') return `大問1形式 ・ ${it.q.cat}`;
+  if (it.k === 'v') return `大問1形式 ・ ${it.q.cat}${isBasic(it.q) ? ' ・ 🌱 基礎' : ''}`;
   if (it.k === 'g') return `文法 ・ ${it.u.icon} ${it.u.title}`;
   return '単語カード ・ 意味をえらぼう';
 }
@@ -305,7 +314,7 @@ function wordCard(key, cls = '', open = false) {
   if (!w) return '';
   const st = wordStatus(key);
   return `<div class="wcard ${cls}">
-    <div class="wt"><span class="w">${esc(w.w)}</span>${sayBtn(w.w)}<span class="pos">${POSNAME[w.pos]}</span><span class="ja">${esc(w.ja)}</span>
+    <div class="wt"><span class="w">${esc(w.w)}</span>${sayBtn(w.w)}<span class="pos">${POSNAME[w.pos]}</span>${lvChip(w)}<span class="ja">${esc(w.ja)}</span>
       <span class="spacer"></span>${S.deck[key] ? `<span class="chip ${st.cls}">${st.t}</span>` : `<button class="btn small" data-add="${esc(key)}">＋単語帳</button>`}</div>
     <div class="def">${esc(w.en)}</div>
     ${w.parts ? `<div class="parts">🧬 ${esc(w.parts)}</div>` : ''}
@@ -450,34 +459,37 @@ function showQuizEnd() {
 };
 
 // ---------- 語彙問題 ----------
+let vocabLv = 'basic';
 routes.vocab = () => {
   const cats = ['動詞', '名詞', '形容詞', '副詞'];
-  const stat = cat => {
-    const qs = VOCAB_QS.filter(q => q.cat === cat);
-    const ok = qs.filter(q => S.qs[q.id] && S.qs[q.id].lastOk).length;
-    return { qs, ok };
-  };
-  const wrongs = VOCAB_QS.filter(q => S.qs[q.id] && !S.qs[q.id].lastOk);
+  const pool = VOCAB_QS.filter(q => q.cat !== '句動詞' && inLv(q, vocabLv));
+  const stat = qs => ({ qs, ok: qs.filter(q => S.qs[q.id] && S.qs[q.id].lastOk).length });
+  const wrongs = VOCAB_QS.filter(q => inLv(q, vocabLv) && S.qs[q.id] && !S.qs[q.id].lastOk);
+  const all = stat(pool);
   $app.innerHTML = `${header('📝 語彙問題（大問1形式）')}
     <div class="card"><p style="margin:0">本番の大問1は<b>18問</b>。「文の中のヒント」から空所に入る単語を考えます。<br>
-    とき終わったら、<b>まちがいの選択肢も全部</b>チェック。準1級では、まちがいの選択肢の単語が別の問題の正解になります。</p></div>
+    とき終わったら、<b>まちがいの選択肢も全部</b>チェック。まちがいの選択肢の単語が、別の問題の正解になります。</p></div>
+    <div class="tabs">${Object.entries(LV).map(([k, n]) => `<button data-lv="${k}" class="${vocabLv === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <p class="muted" style="margin-top:0">${vocabLv === 'basic' ? '🌱 基礎：2級の上のほう〜準1級の入り口の単語。準1級の文章や選択肢にもよく出る「足場」になる単語です。まずはここから。'
+      : vocabLv === 'pre1' ? '🔥 準1級：本番の大問1レベルの単語。' : '基礎と準1級をまぜて出題します。'}</p>
     <div class="list">
-      <button class="item" id="mix"><span class="ic">🎲</span><span style="flex:1"><b>ミックス 10問</b><small>まだといていない問題・まちがえた問題を優先</small></span></button>
-      ${cats.map(c => { const s = stat(c); return `<button class="item" data-cat="${c}"><span class="ic">${{ 動詞: '🏃', 名詞: '📦', 形容詞: '🎨', 副詞: '⚡' }[c]}</span><span style="flex:1"><b>${c}</b><small>${s.ok} / ${s.qs.length} 正解ずみ</small><div class="prog"><i style="width:${s.ok / s.qs.length * 100}%"></i></div></span></button>`; }).join('')}
+      <button class="item" id="mix"><span class="ic">🎲</span><span style="flex:1"><b>ミックス 10問</b><small>${all.ok} / ${all.qs.length} 正解ずみ ・ まだといていない問題・まちがえた問題を優先</small><div class="prog"><i style="width:${all.qs.length ? all.ok / all.qs.length * 100 : 0}%"></i></div></span></button>
+      ${cats.map(c => { const st = stat(pool.filter(q => q.cat === c)); return st.qs.length ? `<button class="item" data-cat="${c}"><span class="ic">${{ 動詞: '🏃', 名詞: '📦', 形容詞: '🎨', 副詞: '⚡' }[c]}</span><span style="flex:1"><b>${c}</b><small>${st.ok} / ${st.qs.length} 正解ずみ</small><div class="prog"><i style="width:${st.ok / st.qs.length * 100}%"></i></div></span></button>` : ''; }).join('')}
       <button class="item" id="wrong" ${wrongs.length ? '' : 'disabled'}><span class="ic">🔁</span><span style="flex:1"><b>まちがえた問題</b><small>${wrongs.length}問</small></span></button>
     </div>`;
-  const nonPhrasal = VOCAB_QS.filter(q => q.cat !== '句動詞');
-  document.getElementById('mix').onclick = () => startQuiz('語彙ミックス', pickVocab(nonPhrasal, 10).map(q => ({ k: 'v', q })), { back: 'vocab' });
+  const tag = vocabLv === 'all' ? '' : ' ・ ' + LV[vocabLv];
+  document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { vocabLv = b.dataset.lv; routes.vocab(); });
+  document.getElementById('mix').onclick = () => startQuiz('語彙ミックス' + tag, pickVocab(pool, 10).map(q => ({ k: 'v', q })), { back: 'vocab' });
   document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
     const c = b.dataset.cat;
-    startQuiz('語彙 ・ ' + c, pickVocab(VOCAB_QS.filter(q => q.cat === c), 10).map(q => ({ k: 'v', q })), { back: 'vocab' });
+    startQuiz('語彙 ・ ' + c + tag, pickVocab(pool.filter(q => q.cat === c), 10).map(q => ({ k: 'v', q })), { back: 'vocab' });
   });
   document.getElementById('wrong').onclick = () => startQuiz('まちがえた問題', shuffle(wrongs).slice(0, 10).map(q => ({ k: 'v', q })), { back: 'vocab' });
 };
 
 // ---------- 句動詞 ----------
 routes.phrasal = () => {
-  const qs = VOCAB_QS.filter(q => q.cat === '句動詞');
+  const qs = VOCAB_QS.filter(q => q.cat === '句動詞' && inLv(q, vocabLv));
   const ok = qs.filter(q => S.qs[q.id] && S.qs[q.id].lastOk).length;
   $app.innerHTML = `${header('🧲 句動詞')}
     <div class="card"><p style="margin:0">大問1の最後の数問は<b>句動詞</b>（動詞＋up / out / off など）です。<br>
@@ -485,9 +497,11 @@ routes.phrasal = () => {
     <div class="card"><h2>小さなことばのイメージ</h2><div class="particles">
       ${PARTICLES.map(p => `<div class="p"><b>${p.p}</b>　${p.img}<br><span class="muted">${p.ex}</span></div>`).join('')}
     </div></div>
-    <button class="btn primary big" id="go">句動詞の問題をとく（10問）</button>
+    <div class="tabs">${Object.entries(LV).map(([k, n]) => `<button data-lv="${k}" class="${vocabLv === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <button class="btn primary big" id="go">句動詞の問題をとく（${Math.min(10, qs.length)}問）</button>
     <p class="muted" style="text-align:center">${ok} / ${qs.length} 正解ずみ</p>`;
-  document.getElementById('go').onclick = () => startQuiz('句動詞', pickVocab(qs, 10).map(q => ({ k: 'v', q })), { back: 'phrasal' });
+  document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { vocabLv = b.dataset.lv; routes.phrasal(); });
+  document.getElementById('go').onclick = () => startQuiz('句動詞' + (vocabLv === 'all' ? '' : ' ・ ' + LV[vocabLv]), pickVocab(qs, 10).map(q => ({ k: 'v', q })), { back: 'phrasal' });
 };
 
 // ---------- 文法 ----------
@@ -532,7 +546,7 @@ routes.words = () => {
     <div class="row" style="margin-top:10px"><button class="btn primary" id="rev" ${due.length ? '' : 'disabled'}>きょうの復習（${due.length}枚）</button>
     <button class="btn" id="extra">先取り練習（10枚）</button></div></div>
     <input class="search" id="q" placeholder="単語・意味でさがす" value="${esc(wordsQuery)}">
-    <div class="tabs">${[['all', 'ぜんぶ'], ['deck', '単語帳'], ['learning', '練習中'], ['master', '覚えた'], ['動', '動詞'], ['名', '名詞'], ['形', '形容詞'], ['副', '副詞'], ['句', '句動詞']].map(([k, n]) => `<button data-tab="${k}" class="${wordsTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="tabs">${[['all', 'ぜんぶ'], ['basic', '🌱 基礎'], ['deck', '単語帳'], ['learning', '練習中'], ['master', '覚えた'], ['動', '動詞'], ['名', '名詞'], ['形', '形容詞'], ['副', '副詞'], ['句', '句動詞']].map(([k, n]) => `<button data-tab="${k}" class="${wordsTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     <div class="wlist" id="wl"></div>`;
   const draw = () => {
     const q = wordsQuery.toLowerCase();
@@ -542,6 +556,7 @@ routes.words = () => {
       if (wordsTab === 'learning' && !(c && c.box < MASTER_BOX)) return false;
       if (wordsTab === 'master' && !(c && c.box >= MASTER_BOX)) return false;
       if (POSNAME[wordsTab] && w.pos !== wordsTab) return false;
+      if (wordsTab === 'basic' && w.lv !== 1) return false;
       return !q || w.w.includes(q) || w.ja.includes(q);
     });
     document.getElementById('wl').innerHTML = list.length ? list.map(w => wordCard(w.w)).join('') : '<p class="muted">該当する単語はありません。</p>';
@@ -570,8 +585,8 @@ routes.mock = () => {
     <button class="btn primary big" id="go">スタート</button>
     <p class="muted">※ 問題は本番の形式にそろえたオリジナル問題です。</p>`;
   document.getElementById('go').onclick = () => {
-    const words = shuffle(VOCAB_QS.filter(q => q.cat !== '句動詞')).slice(0, 14);
-    const phr = shuffle(VOCAB_QS.filter(q => q.cat === '句動詞')).slice(0, 4);
+    const words = shuffle(VOCAB_QS.filter(q => q.cat !== '句動詞' && !isBasic(q))).slice(0, 14);
+    const phr = shuffle(VOCAB_QS.filter(q => q.cat === '句動詞' && !isBasic(q))).slice(0, 4);
     startQuiz('ミニ模試', [...words, ...phr].map(q => ({ k: 'v', q })), { back: 'mock', mock: true, timed: true });
   };
 };
@@ -609,6 +624,10 @@ routes.guide = () => {
       <tr><td>リスニング・面接</td><td>聞く・話す</td><td>得意分野。🔊で単語の発音もいっしょに覚える</td></tr>
     </table>
     <p class="muted">準1級に「文法だけの4択問題」はありません。いちばんの壁は<b>語彙（大問1）</b>なので、このアプリは語彙に一番力を入れています。</p>
+
+    <h2>🌱 基礎レベルから始める</h2>
+    <p>準1級の単語は、もう少しやさしい単語（2級の上のほう〜準1級の入り口）を足場にしています。たとえば <span class="en">reveal</span>（明らかにする）と <span class="en">conceal</span>（かくす）、<span class="en">decline</span>（減る・断る）など。準1級の文章や選択肢にもふつうに出てきます。<br>
+    語彙問題・句動詞では「🌱 基礎」「🔥 準1級」を選べます。きょうのクエストでは、語彙5問のうち2問が基礎、3問が準1級です。ミニ模試は本番と同じ準1級レベルだけで出題します。</p>
 
     <h2>なぜ「まちがいの選択肢」まで学ぶのか</h2>
     <p>準1級の選択肢は、4つとも準1級レベルの単語です。1問で<b>4語</b>ふれられるので、正解だけ見て終わるのはもったいない。解説画面では全部の選択肢に意味・語根・よく使うフレーズをつけています。</p>

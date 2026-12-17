@@ -260,12 +260,14 @@ V(80, '句動詞', 'Because of falling sales, the company had to ( ) 200 workers
 
 // 句動詞の前置詞・副詞のイメージ
 const PARTICLES = [
-  { p: 'up', img: '⬆️ 上へ／すっかり・完全に', ex: 'come up with（思いつく）, set up（立ち上げる）, look up to（尊敬する）' },
-  { p: 'out', img: '📤 外へ出る／最後まで・なくなる', ex: 'break out（起こる）, carry out（やりとげる）, run out of（使いきる）, figure out（解き明かす）' },
+  { p: 'up', img: '⬆️ 上へ／すっかり・完全に', ex: 'come up with（思いつく）, set up（立ち上げる）, look up to（尊敬する）, show up（現れる）, keep up with（ついていく）' },
+  { p: 'out', img: '📤 外へ出る／最後まで・なくなる', ex: 'break out（起こる）, carry out（やりとげる）, run out of（使いきる）, figure out（解き明かす）, point out（指摘する）' },
   { p: 'off', img: '✂️ はなれる／止まる・切れる', ex: 'put off（延期する）, call off（中止する）, lay off（解雇する）' },
   { p: 'down', img: '⬇️ 下へ／へらす・ことわる', ex: 'turn down（断る）, look down on（見下す）' },
-  { p: 'over', img: '🌈 こえて向こうへ／うつる', ex: 'take over（引きつぐ）, think over（よく考える）' },
+  { p: 'over', img: '🌈 こえて向こうへ／うつる', ex: 'take over（引きつぐ）, get over（立ち直る）' },
   { p: 'through', img: '🚇 通りぬける／最後まで', ex: 'go through（経験する）, get through（のりきる）' },
   { p: 'in', img: '📥 中に入る／相手の側に入る', ex: 'give in（折れる）, hand in（提出する）' },
+  { p: 'across', img: '↔️ 横切って／ばったり', ex: 'come across（偶然見つける）' },
+  { p: 'with', img: '🤝 いっしょに・相手にして', ex: 'deal with（対処する）, put up with（がまんする）' },
   { p: 'about', img: '🌀 まわりに／出現させる', ex: 'bring about（引き起こす）, come about（起こる）' },
 ];
