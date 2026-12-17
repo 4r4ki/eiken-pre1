@@ -154,8 +154,6 @@ $app.addEventListener('click', e => {
 // ---------- ホーム ----------
 routes.home = () => {
   const due = dueCards().length;
-  const solved = Object.keys(S.qs).length;
-  const total = VOCAB_QS.length + allGrammarQs().length;
   $app.innerHTML = `
   ${isUpdated && S.seenVersion !== APP_VERSION ? `<div class="newver">🎉 <span style="flex:1">新しいバージョン <b>v${APP_VERSION}</b> になりました</span><button class="btn small" data-go="changes">何が変わった？</button></div>` : ''}
   <div class="hero">
@@ -163,16 +161,10 @@ routes.home = () => {
     <div class="big">英検<span>準1級</span>クエスト</div>
     <p>問題をとく → ルールを知る → 単語を育てる</p>
   </div>
-  <div class="stats">
-    <div class="stat"><b>${streak()}</b><small>連続日数</small></div>
-    <div class="stat"><b>${solved}<span class="muted">/${total}</span></b><small>といた問題</small></div>
-    <div class="stat"><b>${masteredCount()}</b><small>覚えた単語</small></div>
-    <div class="stat"><b>${due}</b><small>きょうの復習</small></div>
-  </div>
   <div class="card quest">
     <h2>きょうのクエスト（約15分）</h2>
     <div class="plan">
-      <span class="chip">🔁 復習カード ${Math.min(due, 10)}枚</span>
+      <span class="chip">🔁 単語の復習</span>
       <span class="chip">📝 語彙 5問</span>
       <span class="chip">🧠 文法 3問</span>
     </div>
@@ -183,7 +175,7 @@ routes.home = () => {
     <button data-go="phrasal"><span class="ic">🧲</span><b>句動詞</b><small>up / out / off のイメージで覚える</small></button>
     <button data-go="grammar"><span class="ic">🧠</span><b>文法ルール</b><small>耳で知っている英語に名前をつける 12ユニット</small></button>
     <button data-go="roots"><span class="ic">🧬</span><b>語根ラボ</b><small>単語を部品に分けて、知らない単語を予想する</small></button>
-    <button data-go="words"><span class="ic">📚</span><b>単語帳</b><small>${Object.keys(S.deck).length}語登録 ／ 復習 ${due}枚</small></button>
+    <button data-go="words"><span class="ic">📚</span><b>単語帳</b><small>まちがえた単語を、忘れかけたころに復習</small></button>
     <button data-go="mock"><span class="ic">⏱️</span><b>ミニ模試</b><small>大問1形式 18問・目安12分</small></button>
     <button class="wide" data-go="guide"><span class="ic">🧭</span><b>学び方ガイド（おうちの方へ）</b><small>なぜこの順番で学ぶのか・1週間の使い方</small></button>
   </div>
@@ -401,8 +393,11 @@ function answer(i) {
   save();
   const last = Q.i + 1 >= Q.items.length;
   document.getElementById('after').innerHTML = html + `<button class="btn primary big next" id="next">${last ? '結果を見る' : '次へ →'}</button>`;
-  document.getElementById('next').onclick = () => { Q.i++; routes.quiz(); };
-  document.getElementById('next').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  document.getElementById('next').onclick = () => { Q.i++; routes.quiz(); window.scrollTo(0, 0); };
+  // 解説の書き出しが画面の外にあるときだけ、そこが見えるところまで少しだけ動かす（下まで飛ばさない）
+  const res = document.querySelector('#after .result');
+  const top = res.getBoundingClientRect().top;
+  if (top > window.innerHeight - 140) window.scrollBy({ top: top - window.innerHeight * 0.45, behavior: 'smooth' });
 }
 function tipsHtml(u) {
   return u.tips && u.tips.length ? `<div class="tips"><b>💡 覚え方のコツ</b><ul>${u.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '';
@@ -444,7 +439,6 @@ function showQuizEnd() {
       <div class="num">${ok} / ${n}</div>
       <div>${ok === n ? 'パーフェクト！ 🎉' : ok / n >= 0.7 ? 'いい調子！' : 'まちがえたところが、のびしろです 💪'}</div>
       ${extra}
-      ${Q.opt.quest ? `<p class="muted">🔥 連続 ${streak()} 日目</p>` : ''}
     </div>
     ${miss.length ? `<div class="card"><h2>まちがえた問題</h2><ol class="mistakes">${missHtml}</ol>
       <button class="btn primary big" id="retry">まちがえた問題だけもう一度</button></div>` : ''}

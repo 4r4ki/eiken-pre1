@@ -125,7 +125,7 @@ h3 { font-size: 14px; margin: 14px 0 6px; font-weight: 800; color: var(--sub); }
 .wcard.correct { box-shadow: 0 0 0 2px var(--ok) inset; }
 .wcard.picked { box-shadow: 0 0 0 2px var(--ng) inset; }
 .say { border: 0; background: var(--accent-soft); border-radius: 999px; width: 32px; height: 32px; font-size: 15px; flex: none; }
-.next { margin-top: 14px; }
+.next { margin-top: 14px; position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 3px 0 #1a4a9a, 0 6px 18px rgba(20,40,80,.25); }
 details.rules { margin-top: 10px; }
 details.rules summary { cursor: pointer; font-weight: 800; color: var(--accent); }
 .rule { background: var(--card); border-radius: 12px; padding: 10px 12px; margin: 8px 0; box-shadow: 0 0 0 1px var(--line) inset; }
@@ -210,14 +210,14 @@ details.more summary { cursor: pointer; font-size: 13px; font-weight: 800; color
 <body>
 <div class="wrap" id="app"></div>
 <div class="toast" id="toast"></div>
-<script src="js/version.js?v=1.1.1"></script>
-<script src="js/words.js?v=1.1.1"></script>
-<script src="js/words-more.js?v=1.1.1"></script>
-<script src="js/questions.js?v=1.1.1"></script>
-<script src="js/questions-more.js?v=1.1.1"></script>
-<script src="js/grammar.js?v=1.1.1"></script>
-<script src="js/grammar-more.js?v=1.1.1"></script>
-<script src="js/roots.js?v=1.1.1"></script>
-<script src="js/app.js?v=1.1.1"></script>
+<script src="js/version.js?v=1.1.2"></script>
+<script src="js/words.js?v=1.1.2"></script>
+<script src="js/words-more.js?v=1.1.2"></script>
+<script src="js/questions.js?v=1.1.2"></script>
+<script src="js/questions-more.js?v=1.1.2"></script>
+<script src="js/grammar.js?v=1.1.2"></script>
+<script src="js/grammar-more.js?v=1.1.2"></script>
+<script src="js/roots.js?v=1.1.2"></script>
+<script src="js/app.js?v=1.1.2"></script>
 </body>
 </html>
