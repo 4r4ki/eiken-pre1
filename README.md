@@ -78,6 +78,7 @@ Safari の共有ボタン →「ホーム画面に追加」でアプリのよう
 | `js/questions-more.js` | まちがいの選択肢がなぜちがうか |
 | `js/basic.js` | 🌱 基礎レベルの単語・問題（ひとまとめ） |
 | `js/grammar.js` | 文法ユニット（ルール・問題） |
+| `js/writing.js` | 英作文・要約の教材（トピック・お手本・要約の文章）と、英作文・要約・大問2の練習ユニット |
 | `js/grammar-more.js` | 文法の覚え方のコツ・例文・選択肢ごとの理由 |
 | `js/roots.js` | 語根ラボのデータ |
 | `tools/release.js` | リリース準備（キャッシュ対策・CHANGELOG 作成） |

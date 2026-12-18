@@ -177,10 +177,12 @@ routes.home = () => {
     </div>
     <button class="btn primary big" id="startQuest">はじめる</button>
   </div>
+  <button class="card wcard-home" data-go="writing"><span class="ic">✍️</span><span><b>英作文・要約トレーニング</b><small>英作文は1点の重みが大きいところ。型を覚えて、お手本と見くらべながら書く</small></span></button>
   <div class="menu">
     <button data-go="vocab"><span class="ic">📝</span><b>語彙問題</b><small>本番の大問1と同じ形。動詞・名詞・形容詞・副詞</small></button>
     <button data-go="phrasal"><span class="ic">🧲</span><b>句動詞</b><small>up / out / off のイメージで覚える</small></button>
-    <button data-go="grammar"><span class="ic">🧠</span><b>文法ルール</b><small>耳で知っている英語に名前をつける 12ユニット</small></button>
+    <button data-go="grammar"><span class="ic">🧠</span><b>文法ルール</b><small>耳で知っている英語に名前をつける ${GRAMMAR.length}ユニット</small></button>
+    <button data-go="grammar-g15"><span class="ic">📄</span><b>大問2 長文の空所</b><small>つなぎことばと内容の空所。前と後ろの関係を見る</small></button>
     <button data-go="roots"><span class="ic">🧬</span><b>語根ラボ</b><small>単語を部品に分けて、知らない単語を予想する</small></button>
     <button data-go="words"><span class="ic">📚</span><b>単語帳</b><small>まちがえた単語を、忘れかけたころに復習</small></button>
     <button data-go="mock"><span class="ic">⏱️</span><b>ミニ模試</b><small>大問1形式 18問・目安12分</small></button>
@@ -591,6 +593,119 @@ routes.mock = () => {
   };
 };
 
+// ---------- 英作文・要約 ----------
+const wcount = s => (s.trim().match(/[A-Za-z0-9][A-Za-z0-9'’-]*/g) || []).length;
+const SIDE = { yes: '賛成（Yes）', no: '反対（No）' };
+function writeBox(id, min, max, template) {
+  S.writing = S.writing || {};
+  return `<div class="card"><h2>✏️ 書いてみよう</h2>
+    ${template ? `<button class="btn small" id="tpl">型を入れる</button>` : ''}
+    <textarea id="wbox" class="wbox" spellcheck="false" autocapitalize="sentences" placeholder="ここに英語で書く">${esc(S.writing[id] || '')}</textarea>
+    <div class="row"><span id="wc" class="chip"></span><span class="muted">目安 ${min}〜${max}語・書いた文はこの端末に自動で保存されます</span></div></div>`;
+}
+function bindWriteBox(id, min, max, template) {
+  const box = document.getElementById('wbox'), wc = document.getElementById('wc');
+  const upd = () => {
+    const n = wcount(box.value);
+    wc.textContent = n + ' 語';
+    wc.className = 'chip ' + (n === 0 ? 'gray' : n < min ? 'ng' : n > max ? 'ng' : 'ok');
+    wc.textContent += n === 0 ? '' : n < min ? `（あと ${min - n} 語）` : n > max ? `（${n - max} 語多い）` : '（ちょうどよい）';
+  };
+  box.oninput = () => { S.writing[id] = box.value; save(); upd(); };
+  upd();
+  const t = document.getElementById('tpl');
+  if (t) t.onclick = () => {
+    const go2 = () => { box.value = template; box.oninput(); box.focus(); };
+    if (box.value.trim()) ask('書いた文を消して、型を入れます。よろしいですか？', '入れる', go2); else go2();
+  };
+}
+function checkList(id, items) {
+  S.checks = S.checks || {};
+  const c = S.checks[id] || [];
+  return `<div class="card"><h2>✅ 書いたら自分でチェック</h2><p class="muted" style="margin-top:0">採点の4つの観点（内容・構成・語い・文法）にそっています。全部にチェックがつくまで直しましょう。</p>
+    <div class="checks">${items.map(([tag, t], i) => `<label class="ck"><input type="checkbox" data-ck="${i}" ${c[i] ? 'checked' : ''}><span class="chip gray">${tag}</span><span>${esc(t)}</span></label>`).join('')}</div></div>`;
+}
+function bindChecks(id) {
+  document.querySelectorAll('[data-ck]').forEach(el => el.onchange = () => {
+    S.checks[id] = S.checks[id] || []; S.checks[id][+el.dataset.ck] = el.checked; save();
+  });
+}
+const PLABEL = ['① 主張', '② 理由1', '③ 理由2', '④ まとめ'];
+routes.writing = (id) => {
+  if (id && id[0] === 'e') return essayPage(id);
+  if (id && id[0] === 's') return summaryPage(id);
+  const done = id => wcount((S.writing || {})[id] || '') > 0;
+  $app.innerHTML = `${header('✍️ 英作文・要約')}
+  <div class="card guide">
+    <h2>ライティングは2題・32点</h2>
+    <table>
+      <tr><th>問題</th><th>中身</th><th>語数</th><th>時間の目安</th></tr>
+      <tr><td>要約</td><td>3段落の文章を短くまとめる</td><td>60〜70語</td><td>15分</td></tr>
+      <tr><td>英作文（意見論述）</td><td>トピックに賛成・反対し、理由を2つ書く</td><td>120〜150語</td><td>20分</td></tr>
+    </table>
+    <p>どちらも <b>内容・構成・語い・文法</b> の4観点で、それぞれ4点満点です。リーディング・リスニング・ライティングは英検CSEスコアでそれぞれ同じ750点満点なので、<b>32点しかないライティングは、1点の重みがとても大きい</b>のです。</p>
+    <h3>点が入らなくなる、よくある原因</h3>
+    <ul>
+      <li><b>トピックの問いに答えていない</b>（話がずれる・自分の体験だけを書く）→ 内容の点が入らず、ほかの観点にも響く</li>
+      <li><b>時間切れで書きかけ</b>・語数がとても少ない</li>
+      <li><b>理由が1つだけ</b>、または段落に分かれていない</li>
+    </ul>
+    <p>まず <b>型</b> を覚え、時間を決めて書き、<b>お手本と見くらべる</b> のが近道です。書いたものは、おうちの方や先生にも見てもらいましょう。</p>
+  </div>
+  <h2>1. 型を練習する（問題）</h2>
+  <div class="list">${['g13', 'g14'].map(gid => { const u = GRAMMAR.find(x => x.id === gid); const d = unitProgress(u); return `<button class="item" data-go="grammar-${u.id}"><span class="ic">${u.icon}</span><span style="flex:1"><b>${u.title}</b><small>${d} / ${u.qs.length} 正解</small><div class="prog"><i style="width:${d / u.qs.length * 100}%"></i></div></span></button>`; }).join('')}</div>
+  <h2>2. 英作文（意見論述）を書く</h2>
+  <div class="list">${ESSAYS.map(e => `<button class="item" data-go="writing-${e.id}"><span class="ic">${e.icon}</span><span style="flex:1"><b class="en">${esc(e.topic)}</b><small>${esc(e.ja)}</small></span>${done(e.id) ? '<span class="chip ok">書いた</span>' : ''}</button>`).join('')}</div>
+  <h2>3. 要約を書く</h2>
+  <div class="list">${SUMMARIES.map(x => `<button class="item" data-go="writing-${x.id}"><span class="ic">${x.icon}</span><span style="flex:1"><b class="en">${esc(x.title)}</b><small>3段落の文章を60〜70語に</small></span>${done(x.id) ? '<span class="chip ok">書いた</span>' : ''}</button>`).join('')}</div>`;
+};
+function essayPage(id) {
+  const e = ESSAYS.find(x => x.id === id);
+  if (!e) return go('writing');
+  const tpl = `I believe that ______ for two reasons: ______ and ______.\n\nFirst, ______. For example, ______.\n\nSecond, ______. As a result, ______.\n\nIn conclusion, ______ because ______ and ______.`;
+  const ideas = side => `<div class="ideas"><h3>${SIDE[side]}の理由の例</h3>${e.ideas[side].map(([en, ja]) => `<div class="exrow"><span>•</span><div><span class="en">${esc(en)}</span><br><span class="muted">${esc(ja)}</span></div></div>`).join('')}</div>`;
+  $app.innerHTML = `${header(e.icon + ' 英作文', 'writing')}
+  <div class="card"><div class="qlabel">TOPIC</div><div class="sentence en">${esc(e.topic)} ${sayBtn(e.topic)}</div><div class="muted">${esc(e.ja)}</div>
+    <p class="muted" style="margin-bottom:0">理由を2つ書いて、120〜150語で答えます。時間は20分が目安です。</p></div>
+  <div class="card"><h2>① 立場をきめる（1分）</h2><p style="margin:0">賛成・反対は、<b>本当の気持ちより「理由を2つ書きやすいほう」</b>をえらんでかまいません。</p></div>
+  <div class="card"><h2>② 理由を2つえらぶ（1分）</h2><p class="muted" style="margin-top:0">トピックの問いに<b>直接</b>答える理由をえらびます。自分で考えた理由でもOK。</p>${ideas('yes')}${ideas('no')}
+    <h3>使える単語</h3><div class="row">${e.words.map(([w, j]) => `<span class="chip gray"><span class="en">${esc(w)}</span>：${esc(j)}</span>`).join('')}</div></div>
+  ${writeBox(e.id, 120, 150, true)}
+  ${checkList(e.id, ESSAY_CHECK)}
+  <details class="card more"><summary><b>📖 お手本を見る（${SIDE[e.model.side]}・${wcount(e.model.paras.join(' '))}語）</b></summary>
+    ${e.model.paras.map((p, i) => `<div class="mpara"><span class="chip">${PLABEL[i]}</span> ${sayBtn(p)}<p class="en">${esc(p)}</p><p class="muted">${esc(e.model.ja[i])}</p></div>`).join('')}
+    <div class="tips"><b>💡 お手本のここを見よう</b><ul>
+      <li>最初の段落で、トピックに答え、理由を2つ予告している。</li>
+      <li>理由の段落は「First, / Second, ＋理由」→「説明・例」の順。</li>
+      <li>最後の段落は、最初の段落を言いかえているだけ。</li></ul></div>
+  </details>`;
+  bindWriteBox(e.id, 120, 150, tpl);
+  bindChecks(e.id);
+}
+function summaryPage(id) {
+  const x = SUMMARIES.find(s => s.id === id);
+  if (!x) return go('writing');
+  $app.innerHTML = `${header(x.icon + ' 要約', 'writing')}
+  <div class="card"><div class="qlabel">次の英文を読んで、60〜70語で要約しましょう（目安15分）</div>
+    <h2 class="en" style="text-align:center">${esc(x.title)}</h2>
+    ${x.paras.map((p, i) => `<div class="mpara"><span class="chip gray">第${i + 1}段落</span> ${sayBtn(p)}<p class="en">${esc(p)}</p></div>`).join('')}</div>
+  <div class="card"><h2>① 段落ごとの役割と要点</h2><p class="muted" style="margin-top:0">まず自分で、各段落の「言いたいこと」を日本語で1行メモしてから開きましょう。</p>
+    ${x.roles.map((r, i) => `<details class="more"><summary>第${i + 1}段落：${esc(r)}</summary><p style="margin:4px 0 8px">${esc(x.keys[i])}</p></details>`).join('')}</div>
+  <div class="card"><h2>② 言いかえのヒント</h2><p class="muted" style="margin-top:0">本文の文をそのまま写さず、短く・別の言い方にします。</p>
+    ${x.para.map(([a, b]) => `<div class="para2"><div class="muted">本文</div><div class="en">${esc(a)}</div><div class="arrow">↓</div><div class="en"><b>${esc(b)}</b></div></div>`).join('')}</div>
+  ${writeBox(x.id, 60, 70, false)}
+  ${checkList(x.id, SUMMARY_CHECK)}
+  <details class="card more"><summary><b>📖 お手本の要約を見る（${wcount(x.model)}語）</b></summary>
+    <div class="mpara">${sayBtn(x.model)}<p class="en">${esc(x.model)}</p><p class="muted">${esc(x.modelJa)}</p></div>
+    <div class="tips"><b>💡 お手本のここを見よう</b><ul>
+      <li>3文で、それぞれ第1・第2・第3段落の要点になっている。</li>
+      <li>具体例（such as ～）はけずるか、まとめたことばにしている。</li>
+      <li>自分の意見は書いていない。</li></ul></div>
+  </details>`;
+  bindWriteBox(x.id, 60, 70, null);
+  bindChecks(x.id);
+}
+
 // ---------- 更新内容 ----------
 routes.changes = () => {
   S.seenVersion = APP_VERSION; save();
@@ -618,9 +733,9 @@ routes.guide = () => {
     <table>
       <tr><th>パート</th><th>中身</th><th>このアプリでの対策</th></tr>
       <tr><td>大問1 語彙（18問）</td><td>むずかしい単語・句動詞の4択</td><td>📝語彙問題・🧲句動詞・⏱️ミニ模試・📚単語帳</td></tr>
-      <tr><td>大問2 長文の空所</td><td>つなぎことば（However など）や内容の空所</td><td>🧠文法ユニット10「つなぎことば」</td></tr>
+      <tr><td>大問2 長文の空所</td><td>つなぎことば（However など）や内容の空所</td><td>📄大問2 長文の空所・🧠ユニット10「つなぎことば」</td></tr>
       <tr><td>大問3 長文の内容一致</td><td>長い文章を読んで答える</td><td>得意分野。🧠関係詞・分詞・無生物主語で精度アップ</td></tr>
-      <tr><td>英作文（要約・意見）</td><td>まとまった英文を書く</td><td>🧠ユニット12「減点されないルール」・ユニット5・9</td></tr>
+      <tr><td>英作文（要約・意見）</td><td>まとまった英文を書く</td><td>✍️英作文・要約トレーニング（型・お手本・自己チェック）</td></tr>
       <tr><td>リスニング・面接</td><td>聞く・話す</td><td>得意分野。🔊で単語の発音もいっしょに覚える</td></tr>
     </table>
     <p class="muted">準1級に「文法だけの4択問題」はありません。いちばんの壁は<b>語彙（大問1）</b>なので、このアプリは語彙に一番力を入れています。</p>
@@ -644,12 +759,12 @@ routes.guide = () => {
       <tr><th>週2回（+10分）</th><td>語根ラボを1グループ読む。句動詞を10問。</td></tr>
       <tr><th>週末（15分）</th><td>ミニ模試で18問。まちがえた問題をもう一度。</td></tr>
     </table>
-    <p>おうちの方は、ホーム画面の「連続日数」「覚えた単語」を見て、ほめてあげてください。<b>続けることがいちばんの近道</b>です。</p>
+    <p>このほかに<b>週2回、英作文か要約を1つ</b>（20分）。書いたものを、おうちの方がチェックリストといっしょに見てあげてください。<b>続けることがいちばんの近道</b>です。</p>
 
     <h2>このアプリの外でやるとよいこと</h2>
     <ul>
       <li><b>過去問</b>：英検の公式サイトで過去3回分が公開されています。月に1回、本番形式で時間をはかってとき、まちがえた単語をこのアプリの単語帳に入れていきましょう（単語帳の「＋単語帳」から）。</li>
-      <li><b>英作文</b>：意見文は、ユニット12の型（主張→理由2つ→まとめ）で書き、だれかに見てもらうのが効果的です。</li>
+      <li><b>英作文</b>：アプリの「英作文・要約トレーニング」で書いたものを、先生や英語のわかる人に見てもらうと、さらに効果的です。</li>
       <li><b>読書</b>：興味のあるテーマの英語の本・記事を読む習慣は、長文と語彙の両方にききます。</li>
     </ul>
   </div>
