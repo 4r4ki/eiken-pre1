@@ -11,7 +11,7 @@
       'dog, school, idea のような「ものの名前」と、run, eat, think のような「すること」。英語を聞くとき、もう自然に区別できています。それに<b>名前をつけるだけ</b>です。',
       [
         { h: '名詞（めいし）＝ものの名前', b: '人・もの・場所・ことがらの名前。<br><b>dog</b>（犬）／ <b>Tokyo</b> ／ <b>water</b>（水）／ <b>happiness</b>（しあわせ）<br>前に <b>a</b> や <b>the</b> をつけられたら、名詞のことが多い。' },
-        { h: '動詞（どうし）＝すること・ようすの変化', b: '<b>run</b>（走る）／ <b>eat</b>（食べる）／ <b>think</b>（考える）／ <b>have</b>（持っている）<br><b>is / am / are</b> も動詞のなかま（「be動詞」とよぶ）。' },
+        { h: '動詞（どうし）＝すること', b: '<b>run</b>（走る）／ <b>eat</b>（食べる）／ <b>think</b>（考える）／ <b>have</b>（持っている）<br>じつは <b>is / am / are</b> も動詞のなかまです（次のレッスンでくわしく）。' },
         { h: '品詞（ひんし）＝単語のグループの名前', b: '名詞・動詞のような「単語のグループ分け」を<b>品詞</b>といいます。このあと、形容詞・副詞・前置詞・接続詞が出てきます。' },
         { h: '同じ単語が、名詞にも動詞にもなる', b: 'I <b>play</b> soccer.（動詞：する）<br>We watched a <b>play</b>.（名詞：劇）<br>→ 文の中で<b>どんな役目</b>をしているかで決まる。' },
       ],
@@ -22,6 +22,26 @@
         C('動詞（すること）はどれ？', 'I をつけて「I ○○.」と言えるのはどれ？', ['protect', 'protection', 'careful', 'often'], '<b>protect</b>（守る）は「すること」→ 動詞。I protect ～. と言える。', ['protection（保護）は名詞。-tion で終わる単語は名詞が多い。', 'careful（注意深い）はようす → 形容詞。', 'often（よく）は「どれくらい」→ 副詞。']),
         C('They ( ) soccer after school.', '彼らは放課後サッカーをする。（空所には動詞が入る）', ['play', 'player', 'playground', 'playful'], 'They（彼らは）のあとには「すること」→ 動詞 <b>play</b>。', ['player（選手）は人の名前 → 名詞。', 'playground（遊び場）は場所の名前 → 名詞。', 'playful（遊び好きな）はようす → 形容詞。']),
         C('The ( ) was very exciting.', 'その試合はとてもわくわくした。（空所には名詞が入る）', ['game', 'enjoy', 'quickly', 'win'], 'The のあとには名詞 → <b>game</b>（試合）。', ['enjoy（楽しむ）は動詞。the enjoy とは言わない。', 'quickly（すばやく）は副詞。', 'win（勝つ）は動詞。']),
+      ]),
+
+    L('b11', '🟰', 'is / am / are の正体：be動詞',
+      'is / am / are は、英語でいちばんよく使う動詞です。文法の説明では「<b>be動詞</b>（ビーどうし）」という名前で何度も出てきます。「be ＋ ～ing」「be ＋ 動詞の3つめの形」のように、説明に出てくる <b>be</b> も、これのことです。',
+      'I am a student. ／ She is happy. ／ They are in the park. 耳では毎日聞いている is / am / are。実はこれ、ぜんぶ<b>同じ1つの動詞</b>が、形を変えたものなのです。',
+      [
+        { h: 'be動詞（ビーどうし）＝ is / am / are / was / were / be の家族', b: '形はちがっても、ぜんぶ同じ1つの動詞です。<br>辞書にのっている<b>もとの形が be</b> なので、家族まとめて「<b>be動詞</b>」とよびます。<br>be動詞ではないふつうの動詞（play, eat, run …）は「<b>一般動詞</b>（いっぱんどうし）」とよびます。' },
+        { h: '意味は2つ：「＝（イコール）」と「いる・ある」', b: 'I <b>am</b> a student.（私 ＝ 生徒）<br>She <b>is</b> happy.（彼女 ＝ うれしい）<br>The cat <b>is</b> under the table.（ネコはテーブルの下に<b>いる</b>）' },
+        { h: 'だれの話か（文の主人公）で形が決まる', b: '<b>I</b>（私）→ 今：<b>am</b> ／ 前：<b>was</b><br><b>he, she, it, 1人・1つのもの</b> → 今：<b>is</b> ／ 前：<b>was</b><br><b>you, we, they, 2つ以上のもの</b> → 今：<b>are</b> ／ 前：<b>were</b><br>will や can のうしろ・to のうしろ → <b>be</b>（I will <b>be</b> … ／ I want to <b>be</b> …）' },
+        { h: 'ほかの形と組んで、ちがう意味になる', b: '<b>be ＋ ～ing</b> →「している最中」：I <b>am reading</b>.（読んでいる）<br><b>be ＋ 3つめの形</b> →「～される」：It <b>was made</b> in Japan.（日本で作られた）<br>→ どちらもあとのレッスンでくわしく。説明に「be」と出てきたら、is / am / are / was / were のどれかのこと。' },
+        { h: '「～ではない」「～ですか？」の作り方が、一般動詞とちがう', b: 'be動詞：He <b>is not</b> busy. ／ <b>Is</b> he busy?（be動詞を前に出すだけ）<br>一般動詞：He <b>does not</b> play. ／ <b>Does</b> he play?（do / does を使う）' },
+      ],
+      ['「be動詞」と聞いたら「is / am / are / was / were のこと」と思えばOK。', '文の中で「＝（イコール）」に置きかえて意味が通れば、be動詞の文。', 'be動詞と一般動詞は、ふつう同じ文に2つならべない。✕ I am play soccer. → ○ I play soccer.', 'I am → I\'m、He is → He\'s と短くなるのも be動詞。英作文では短くしないで書く。'],
+      [['My mother is a nurse.', '母は看護師だ。（母 ＝ 看護師）'], ['We were at home yesterday.', '私たちはきのう家にいた。（were ＝ いた）'], ['I want to be a scientist.', '私は科学者になりたい。（to のうしろは be）']],
+      [
+        C('be動詞はどれ？', 'is / am / are の家族はどれ？', ['are', 'play', 'have', 'do'], '<b>are</b> は be動詞の家族（is / am / are / was / were / be）。', ['play（する）は一般動詞。', 'have（持っている）は一般動詞。', 'do（する）は一般動詞。「～ではない」「～ですか？」を作るときにも使う。']),
+        C('My brothers ( ) very tall.', '私の兄弟たちはとても背が高い。', ['are', 'is', 'am', 'be'], 'brothers は2人以上（s がついている）→ <b>are</b>。', ['is は1人・1つのとき。brothers は2人以上。', 'am は I（私）のときだけ。', 'be はもとの形。will be / to be のときに使う。']),
+        C('I ( ) at the library yesterday.', '私はきのう図書館にいた。', ['was', 'were', 'am', 'is'], 'yesterday（きのう）＝前のこと、「私（I）」の話 → <b>was</b>。', ['were は you, we, they など2人以上のときの「前」の形。', 'am は今のこと。yesterday と合わない。', 'is は he / she / it のときの今の形。']),
+        C('( ) she a teacher?', '彼女は先生ですか？', ['Is', 'Does', 'Do', 'Are'], '「彼女 ＝ 先生？」→ be動詞の文。she なので <b>Is</b> を前に出す。', ['Does は一般動詞の文で使う（Does she teach?）。', 'Do も一般動詞の文で使う。', 'Are は you, we, they などのとき。']),
+        J('I am play soccer every day.', false, 'I play soccer every day.', 'be動詞（am）と一般動詞（play）を2つならべている。毎日の習慣なら <b>I play</b>。「今している最中」なら I am play<b>ing</b>。'),
       ]),
 
     L('b2', '🎨', '単語のグループ②：形容詞と副詞',
@@ -39,7 +59,7 @@
         C('She speaks English very ( ).', '彼女はとても流ちょうに英語を話す。', ['fluently', 'fluent', 'fluency', 'fluents'], '動詞 speaks を「どんなふうに？」とくわしくする → 副詞 <b>fluently</b>（-ly）。', ['fluent は形容詞。名詞をくわしくする（a fluent speaker）。', 'fluency（流ちょうさ）は名詞。', 'fluents という単語はない。']),
         C('It was a ( ) decision.', 'それは注意深い決断だった。', ['careful', 'carefully', 'care', 'cares'], '名詞 decision を「どんな？」とくわしくする → 形容詞 <b>careful</b>。', ['carefully は副詞。名詞はくわしくできない。', 'care（注意・世話）は名詞・動詞。', 'cares は動詞の形。']),
         C('development の品詞は？（しっぽに注目）', 'development：発達・開発', ['名詞', '動詞', '形容詞', '副詞'], '<b>-ment</b> で終わる単語は名詞。develop（動詞）＋ -ment → 名詞。', ['動詞は develop。-ment がつくと名詞になる。', '形容詞のしっぽは -ful, -ous, -ive など。', '副詞のしっぽは -ly。']),
-        C('The plan was ( ) successful.', 'その計画は非常にうまくいった。', ['extremely', 'extreme', 'extremity', 'extremes'], '形容詞 successful を「どれくらい？」とくわしくする → 副詞 <b>extremely</b>。', ['extreme は形容詞。形容詞を形容詞でくわしくはできない。', 'extremity（先端・極限）は名詞。', 'extremes は名詞の複数形。']),
+        C('The plan was ( ) successful.', 'その計画は非常にうまくいった。', ['extremely', 'extreme', 'extremity', 'extremes'], '形容詞 successful を「どれくらい？」とくわしくする → 副詞 <b>extremely</b>。', ['extreme は形容詞。形容詞を形容詞でくわしくはできない。', 'extremity（先端・極限）は名詞。', 'extremes は名詞に s がついた形。']),
       ]),
 
     L('b3', '🦴', '文の骨組み：主語と動詞',
@@ -54,7 +74,7 @@
       ['「Because ～.」「When ～.」だけでは、骨組み（主語＋動詞）が足りない文になる。英作文でよくあるミス。', '長文で迷ったら、動詞に下線を引く → その前が主語。', '主語になれるのは名詞（とそのかたまり）。'],
       [['My older sister works at a hospital.', '姉は病院で働いている。（主語：My older sister ／ 動詞：works）'], ['Many people in Japan enjoy hot springs.', '日本の多くの人は温泉を楽しむ。（主語：Many people in Japan ／ 動詞：enjoy）'], ['The book on the table is mine.', 'テーブルの上の本は私のだ。（主語：The book on the table ／ 動詞：is）']],
       [
-        C('My older sister works at a hospital. ― 主語は？', '姉は病院で働いている。', ['My older sister', 'works', 'a hospital', 'at'], '「だれが？」→ <b>My older sister</b>（姉は）。', ['works は動詞（どうする）。', 'a hospital は「どこで」の一部。主人公ではない。', 'at は場所を表すことば（前置詞）。']),
+        C('My older sister works at a hospital. ― 主語は？', '姉は病院で働いている。', ['My older sister', 'works', 'a hospital', 'at'], '「だれが？」→ <b>My older sister</b>（姉は）。', ['works は動詞（どうする）。', 'a hospital は「どこで」の一部。主人公ではない。', 'at は「～で」と場所を表すことば。']),
         C('Many people in Japan enjoy hot springs. ― 動詞は？', '日本の多くの人は温泉を楽しむ。', ['enjoy', 'people', 'Japan', 'hot springs'], '「どうする？」→ <b>enjoy</b>（楽しむ）。', ['people（人々）は名詞。主語の中心。', 'Japan は場所の名前（名詞）。', 'hot springs（温泉）は目的語（～を）。']),
         C('The book on the table is mine. ― 主語は？', 'テーブルの上の本は私のだ。', ['The book on the table', 'the table', 'is', 'mine'], '動詞 is の前のかたまり全部 → <b>The book on the table</b>。中心は book。', ['the table だけでは「テーブルは私のだ」になってしまう。', 'is は動詞。', 'mine（私のもの）は「どうだ」の中身。']),
         J('Because it was raining.', false, 'We stayed home because it was raining.', '主語＋動詞の骨組み（We stayed）がない。Because ～ だけでは文にならない。'),
@@ -118,7 +138,7 @@
       '～ing は3つの役目があり、文法の説明では「進行形」「動名詞」「現在分詞」という名前で出てきます。どれも耳ではよく知っている形です。',
       'I am reading.（読んでいる）、I like reading.（読むことが好き）、a crying baby（泣いている赤ちゃん）。全部 reading / crying ですが、役目がちがいます。',
       [
-        { h: '① be ＋ ～ing ＝「～している最中」（進行形）', b: 'I <b>am reading</b> a book. ／ She <b>was sleeping</b> when I called.' },
+        { h: '① be ＋ ～ing ＝「～している最中」（進行形）', b: 'be は be動詞（is / am / are / was / were）のこと。<br>I <b>am reading</b> a book. ／ She <b>was sleeping</b> when I called.' },
         { h: '② 名詞として「～すること」（動名詞）', b: '<b>Swimming</b> is fun.（泳ぐことは楽しい）／ I enjoy <b>reading</b>.（読むことを楽しむ）<br>→ 動詞が名詞に変身したもの。だから「動・名詞」。' },
         { h: '③ 名詞をくわしく「～している○○」（現在分詞）', b: 'the <b>crying</b> baby（泣いている赤ちゃん）／ the girl <b>playing</b> the piano（ピアノをひいている女の子）' },
         { h: '分詞（ぶんし）＝現在分詞と過去分詞', b: '～ing（現在分詞）と、3つめの形（過去分詞）をまとめて<b>分詞</b>とよぶ。どちらも「形容詞のように名詞をくわしくできる」動詞の形。' },
@@ -136,7 +156,7 @@
       '長文には受け身（～される）がたくさん出てきます。現在完了は英作文でも使います。どちらも「3つめの形（過去分詞）」を使います。',
       'English is spoken…（話されている）、I have lived…（ずっと住んでいる）。前に <b>be</b> が来るか <b>have</b> が来るかで意味が変わります。',
       [
-        { h: 'be ＋ 過去分詞 ＝「～される」（受け身）', b: 'English <b>is spoken</b> in many countries.（英語は多くの国で話されている）<br>This temple <b>was built</b> 500 years ago.（この寺は500年前に建てられた）' },
+        { h: 'be ＋ 過去分詞 ＝「～される」（受け身）', b: 'be は be動詞（is / am / are / was / were）のこと。<br>English <b>is spoken</b> in many countries.（英語は多くの国で話されている）<br>This temple <b>was built</b> 500 years ago.（この寺は500年前に建てられた）' },
         { h: 'have ＋ 過去分詞 ＝ 過去から今への「線」（現在完了）', b: 'I <b>have lived</b> here for five years.（5年間ずっと住んでいる）<br>I <b>have never seen</b> snow.（一度も見たことがない）<br>She <b>has</b> just <b>finished</b>.（ちょうど終わったところ）' },
         { h: '名詞 ＋ 過去分詞 ＝「～された○○」', b: 'a car <b>made</b> in Germany（ドイツで作られた車）<br>a book <b>written</b> in English（英語で書かれた本）' },
         { h: '見分け方', b: '前に be（is, was, are…）→ 受け身 ／ 前に have / has / had → 完了 ／ 名詞のすぐあと → 説明' },
@@ -191,8 +211,8 @@
 
 // 文法ユニットを読む前に見ておくとよいレッスン
 const PRE = {
-  g1: ['b6', 'b10'], g2: ['b6', 'b10'], g3: ['b3', 'b4'], g4: ['b4', 'b7', 'b8'], g5: ['b7', 'b9'],
-  g6: ['b8'], g7: ['b2'], g8: ['b3'], g9: ['b4'], g10: ['b4'], g11: ['b3'], g12: ['b3', 'b5'],
+  g1: ['b11', 'b6', 'b10'], g2: ['b6', 'b10'], g3: ['b3', 'b4'], g4: ['b4', 'b7', 'b8'], g5: ['b7', 'b9'],
+  g6: ['b11', 'b8'], g7: ['b2'], g8: ['b3'], g9: ['b4'], g10: ['b4'], g11: ['b3'], g12: ['b3', 'b5'],
   g13: ['b3', 'b5'], g14: ['b1', 'b2'], g15: ['b4'],
 };
 
@@ -202,8 +222,8 @@ const TERMS = [
   ['品詞', 'ひんし', '単語のグループの名前。名詞・動詞・形容詞・副詞・前置詞・接続詞など。', 'run は動詞、dog は名詞', 'b1'],
   ['名詞', 'めいし', 'ものの名前。人・もの・場所・ことがら。', 'dog / water / happiness', 'b1'],
   ['動詞', 'どうし', '「すること・どうだ」を表すことば。', 'run / eat / think / is', 'b1'],
-  ['be動詞', 'ビーどうし', 'is / am / are / was / were / be のこと。「～です・～がある」。', 'She is a teacher.', 'b1'],
-  ['一般動詞', 'いっぱんどうし', 'be動詞以外の動詞。', 'play / eat / have', 'b1'],
+  ['be動詞', 'ビーどうし', 'is / am / are / was / were / be の家族のこと（もとの形が be なので、こうよぶ）。意味は「＝（イコール）」か「いる・ある」。', 'I am a student. / The cat is under the table.', 'b11'],
+  ['一般動詞', 'いっぱんどうし', 'be動詞ではない、ふつうの動詞。', 'play / eat / have / run', 'b11'],
   ['代名詞', 'だいめいし', '名詞のかわりに使うことば。', 'he / she / it / they / this', 'b1'],
   ['形容詞', 'けいようし', '名詞をくわしくすることば。「どんな？」', 'a big dog / an important meeting', 'b2'],
   ['副詞', 'ふくし', '名詞以外（動詞・形容詞・文）をくわしくすることば。-ly が多い。', 'run fast / very big / quickly', 'b2'],
