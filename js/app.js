@@ -143,6 +143,7 @@ const routes = {};
 function go(hash) { if (location.hash === '#' + hash) render(); else location.hash = hash; }
 window.addEventListener('hashchange', render);
 function render() {
+  clearInterval(wTimer);
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   const h = location.hash.slice(1) || 'home';
   const i = h.indexOf('-');
@@ -228,7 +229,7 @@ function cardChoices(key) {
   const same = shuffle(Object.values(WORDS).filter(x => x.w !== key && x.pos === w.pos && x.ja !== w.ja && !isNear(key, x.w))).slice(0, 3);
   return shuffle([w, ...same]);
 }
-let timerId = null;
+let timerId = null, wTimer = null;
 routes.quiz = () => {
   clearInterval(timerId);
   if (!Q) { go('home'); return; }
@@ -599,7 +600,7 @@ const SIDE = { yes: '賛成（Yes）', no: '反対（No）' };
 function writeBox(id, min, max, template) {
   S.writing = S.writing || {};
   return `<div class="card"><h2>✏️ 書いてみよう</h2>
-    ${template ? `<button class="btn small" id="tpl">型を入れる</button>` : ''}
+    <div class="row"><button class="btn small" id="wt">⏱️ ${min >= 100 ? 20 : 15}分で書く（本番のれんしゅう）</button>${template ? `<button class="btn small" id="tpl">型を入れる</button>` : ''}<span id="wtime" class="chip gold" hidden></span></div>
     <textarea id="wbox" class="wbox" spellcheck="false" autocapitalize="sentences" placeholder="ここに英語で書く">${esc(S.writing[id] || '')}</textarea>
     <div class="row"><span id="wc" class="chip"></span><span class="muted">目安 ${min}〜${max}語・書いた文はこの端末に自動で保存されます</span></div></div>`;
 }
@@ -613,6 +614,21 @@ function bindWriteBox(id, min, max, template) {
   };
   box.oninput = () => { S.writing[id] = box.value; save(); upd(); };
   upd();
+  const wt = document.getElementById('wt'), tm = document.getElementById('wtime');
+  wt.onclick = () => {
+    clearInterval(wTimer);
+    let left = (min >= 100 ? 20 : 15) * 60;
+    tm.hidden = false; wt.textContent = '⏱️ はじめから';
+    const tick = () => {
+      tm.textContent = left > 0 ? `のこり ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '⏰ 時間です！';
+      tm.className = 'chip ' + (left <= 0 ? 'ng' : left <= 180 ? 'ng' : 'gold');
+      if (left === 180) toast('のこり3分。まとめの段落を書いて、見直しに入ろう');
+      if (left <= 0) { clearInterval(wTimer); toast(`時間です。いま ${wcount(box.value)} 語`); }
+      left--;
+    };
+    tick(); wTimer = setInterval(tick, 1000);
+    box.focus();
+  };
   const t = document.getElementById('tpl');
   if (t) t.onclick = () => {
     const go2 = () => { box.value = template; box.oninput(); box.focus(); };
@@ -652,6 +668,10 @@ routes.writing = (id) => {
     </ul>
     <p>まず <b>型</b> を覚え、時間を決めて書き、<b>お手本と見くらべる</b> のが近道です。書いたものは、おうちの方や先生にも見てもらいましょう。</p>
   </div>
+  <div class="card guide"><h2>⏱️ 本番の時間配分（筆記90分）</h2>
+    <p style="margin-top:0">英作文を最後に回すと、時間切れで<b>0点</b>になる危険があります。<b>大問1のあとすぐ英作文</b>を書いて、点を先に確保しましょう。長文は得意なので、後ろに回しても大丈夫です。</p>
+    <table>${EXAM_PLAN.map(([a, t, b]) => `<tr><th>${a}</th><td style="white-space:nowrap"><b>${t}</b></td><td>${b}</td></tr>`).join('')}</table>
+    <p class="muted" style="margin-bottom:0">英作文・要約のページにある「⏱️ 20分で書く」「⏱️ 15分で書く」で、本番と同じ時間で練習できます。</p></div>
   <h2>1. 型を練習する（問題）</h2>
   <div class="list">${['g13', 'g14'].map(gid => { const u = GRAMMAR.find(x => x.id === gid); const d = unitProgress(u); return `<button class="item" data-go="grammar-${u.id}"><span class="ic">${u.icon}</span><span style="flex:1"><b>${u.title}</b><small>${d} / ${u.qs.length} 正解</small><div class="prog"><i style="width:${d / u.qs.length * 100}%"></i></div></span></button>`; }).join('')}</div>
   <h2>2. 英作文（意見論述）を書く</h2>
@@ -752,6 +772,9 @@ routes.guide = () => {
 
     <h2>文法は「名前をつける」だけ</h2>
     <p>耳で英語を覚えた子は、正しい文を「なんとなく自然」と感じられます。文法ユニットでは、その感覚に<b>ルールの名前</b>をつけ、<b>「正しい？まちがい？」判定問題</b>で感覚とルールをつなげます。文法書を1から読むより、ずっと速く進みます。</p>
+
+    <h2>本番の時間配分</h2>
+    <p>筆記試験は90分です。英作文（16点）を最後に回すと、時間切れで点が入らなくなる危険があります。<b>大問1 → 英作文 → 要約 → 大問2 → 大問3</b> の順がおすすめです（くわしくは「✍️ 英作文・要約」の画面）。家で過去問をとくときも、この順番と時間で練習しましょう。</p>
 
     <h2>1週間の使い方（目安）</h2>
     <table>

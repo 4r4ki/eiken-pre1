@@ -285,6 +285,16 @@ const SUMMARIES = [
   },
 ];
 
+// 筆記試験（90分）の時間配分。英作文を後回しにして時間切れになるのを防ぐ順番
+const EXAM_PLAN = [
+  ['① 大問1 語彙（18問）', '10分', '知らない単語は考えこまず、消去法でえらんで次へ'],
+  ['② 英作文（意見論述）', '20分', '先に書いて、点を確保する。メモ2分 → 書く15分 → 見直し3分'],
+  ['③ 要約', '15分', '段落ごとの要点を1行メモ → 3文で書く'],
+  ['④ 大問2 長文の空所（6問）', '12分', '空所の前と後ろの関係（反対・原因と結果・例・言いかえ）を見る'],
+  ['⑤ 大問3 長文の内容一致（7問）', '28分', '得意分野。設問を先に読んでから本文へ'],
+  ['⑥ 見直し・マークの確認', '5分', '英作文の語数、マークのずれ'],
+];
+
 // 自己チェック（採点の4観点：内容・構成・語い・文法）
 const ESSAY_CHECK = [
   ['内容', 'トピックの問いに、はっきり答えている（賛成か反対か、どちらか1つ）'],
@@ -411,7 +421,7 @@ GRAMMAR.push(
   },
   {
     id: 'g15', title: '大問2 長文の空所補充', icon: '📄',
-    why: '大問2は、長文の中の空所（6問）に入る語句をえらびます。つなぎことばと、段落の内容から答えを決める問題が出ます。',
+    why: '大問2は、長文の中の空所（本番は6問）に入る語句をえらびます。つなぎことばと、段落の内容から答えを決める問題が出ます。',
     feel: '長文が読めても、空所の<b>前と後ろの関係</b>を意識しないと、まちがえやすい問題です。「前と後ろは同じ向き？反対？原因と結果？」を毎回たしかめます。',
     rules: [
       { h: '前と後ろの関係で、つなぎことばを決める', b: '反対：However / Nevertheless / Even so / On the other hand<br>原因 → 結果：Therefore / For this reason / As a result<br>具体例：For example / For instance<br>言いかえ：In other words<br>同じ向きで追加：In addition / Moreover / Similarly' },
@@ -427,6 +437,7 @@ GRAMMAR.push(
       ['These projects can be expensive. Even so, many experts believe they are worth the cost.', 'こうした計画は費用がかかる。それでも、多くの専門家は費用に見合う価値があると考えている。'],
       ['Trees cool the air. For this reason, cities with few trees suffer the most from heat.', '木は空気を冷やす。このため、木の少ない都市が暑さに一番苦しむ。'],
       ['In other words, boredom seemed to prepare their minds for creative thinking.', '言いかえると、退屈が創造的に考えるための準備を心にさせたようだった。'],
+      ['Modern concrete, by contrast, often begins to crack within a few decades.', '対照的に、現代のコンクリートは数十年でひびが入りはじめることが多い。'],
     ],
     qs: [
       { t: 'choice', q: 'Cities are often several degrees warmer than the surrounding countryside. This is because concrete and asphalt absorb heat during the day and release it at night. Trees and plants, on the other hand, cool the air by providing shade. ( ), cities with few green spaces tend to suffer the most from extreme heat.',
@@ -459,6 +470,21 @@ GRAMMAR.push(
         opts: ['finding a healthy balance between free time and activities', 'giving children as many lessons as possible', 'never letting children use screens', 'making children copy numbers every day'],
         exp: '「退屈はよい」＋「でも退屈しすぎはよくない」→ 結論は<b>バランス</b>。',
         why: ['習いごとをできるだけふやすのは、「退屈はよい」という前半の内容と合わない。', '画面の禁止は、この段落の話題（退屈の長さ）と関係がない。', '研究の作業を毎日させるのは、極端で文章の結論にならない。'] },
+      { t: 'choice', q: 'Many ancient Roman structures, such as harbors and bridges, are still standing after 2,000 years. Modern concrete, ( ), often begins to crack within a few decades.',
+        ja: '港や橋など、古代ローマの多くの建造物は2000年たった今も残っている。対照的に、現代のコンクリートは数十年でひびが入りはじめることが多い。',
+        opts: ['by contrast', 'as a result', 'for example', 'in addition'],
+        exp: '「2000年残る」と「数十年でひびが入る」を<b>比べている</b> → <b>by contrast</b>（対照的に）。文の途中に入ることもある。',
+        why: ['as a result（その結果）は原因 → 結果。ローマの建物が残ったから現代のコンクリートが割れるわけではない。', 'for example（たとえば）なら、前の内容の具体例が来るはず。ここは反対の内容。', 'in addition（さらに）は同じ向きの内容を足す。ここは反対の向き。'] },
+      { t: 'choice', q: 'Scientists have long wondered why Roman concrete lasts so long. Recent research suggests that the secret lies in small pieces of lime found in the material. When cracks form and water gets inside, these pieces react with the water and ( ).',
+        ja: '科学者たちは、ローマのコンクリートがなぜ長持ちするのかを長い間ふしぎに思ってきた。最近の研究によると、秘密は材料の中にある小さな石灰のかたまりにあるらしい。ひびができて水が入ると、このかたまりが水と反応し、ひびを自然にうめるのだ。',
+        opts: ['fill the cracks on their own', 'make the cracks even larger', 'turn the concrete into sand', 'cause the water to freeze'],
+        exp: '段落の話題は「なぜ<b>長持ちする</b>のか」の秘密 → 空所は長持ちにつながる内容。ひびをうめる（fill the cracks）。',
+        why: ['ひびが大きくなると、長持ちする理由にならない（反対の内容）。', 'コンクリートが砂になるのは、こわれること。長持ちの秘密と合わない。', '水がこおるという話は、長持ちの理由として本文に関係がない。'] },
+      { t: 'choice', q: 'Some engineers now hope to use this ancient technique in modern construction. If buildings could repair themselves, ( ), saving both money and resources.',
+        ja: '今では、この古代の技術を現代の建設に使いたいと考える技術者もいる。建物が自分で修理できれば、手入れがずっと少なくてすみ、お金と資源の両方を節約できる。',
+        opts: ['they would need far less maintenance', 'they would have to be rebuilt more often', 'more workers would be needed to fix them', 'concrete would become more expensive to make'],
+        exp: '空所のあとの saving both money and resources（お金と資源の節約）とつながるのは → 手入れ（maintenance）が少なくてすむ。仮定法 If ～ could ～, ～ would ～ の形にも注目。',
+        why: ['建て直しがふえると、お金も資源も節約できない。', '修理する人がふえると、お金の節約にならない。', 'コンクリートが高くなると、お金の節約と反対になる。'] },
     ],
   },
 );
