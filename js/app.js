@@ -187,37 +187,60 @@ $app.addEventListener('click', e => {
 });
 
 // ---------- ホーム ----------
+const BASICS = () => GRAMMAR.filter(u => u.basic);
+const lessonDone = u => unitProgress(u) === u.qs.length;
+const basicsDone = () => !!S.unlocked || BASICS().every(lessonDone);
+const WRITE_ORDER = ['e1', 's1', 'e2', 's2', 'e3', 's3', 'e4', 'e5', 'e6'];
 routes.home = () => {
-  const due = dueCards().length;
-  $app.innerHTML = `
-  ${isUpdated && S.seenVersion !== APP_VERSION ? `<div class="newver">🎉 <span style="flex:1">新しいバージョン <b>v${APP_VERSION}</b> になりました</span><button class="btn small" data-go="changes">何が変わった？</button></div>` : ''}
-  <div class="hero">
-    <div class="logo">EIKEN PRE-1 QUEST</div>
-    <div class="big">英検<span>準1級</span>クエスト</div>
-    <p>問題をとく → ルールを知る → 単語を育てる</p>
-  </div>
+  const newver = isUpdated && S.seenVersion !== APP_VERSION ? `<div class="newver">🎉 <span style="flex:1">新しいバージョン <b>v${APP_VERSION}</b> になりました</span><button class="btn small" data-go="changes">何が変わった？</button></div>` : '';
+  const hero = `<div class="hero"><div class="logo">EIKEN PRE-1 QUEST</div><div class="big">英検<span>準1級</span>クエスト</div></div>`;
+  const foot = `<div class="foot"><button data-go="guide">🧭 おうちの方へ（使い方）</button>・ v${APP_VERSION}<button data-go="changes">更新内容</button></div>`;
+  if (!basicsDone()) {
+    const L = BASICS(), done = L.filter(lessonDone).length, next = L.find(u => !lessonDone(u));
+    $app.innerHTML = `${newver}${hero}
+    <div class="card quest">
+      <h2>🔰 まずは「文法のことば」を覚えよう</h2>
+      <p style="margin:0 0 6px">「主語」「be動詞」「過去分詞」など、文法の説明を読むためのことばを、${L.length}のレッスンで覚えます。<br><b>ぜんぶクリアすると「きょうのクエスト」が始まります。</b></p>
+      <div class="prog big"><i style="width:${done / L.length * 100}%"></i></div>
+      <div class="muted">${done} / ${L.length} レッスン クリア</div>
+      <button class="btn primary big" data-go="grammar-${next.id}" style="margin-top:12px">レッスン ${L.indexOf(next) + 1}：${next.icon} ${next.title}</button>
+      <p class="muted" style="margin:8px 0 0">1日1レッスンが目安。説明を読んでから、問題をときます。</p>
+    </div>
+    <div class="steps-list">${L.map((u, i) => `<div class="sl ${lessonDone(u) ? 'done' : u === next ? 'now' : ''}"><span class="no">${lessonDone(u) ? '✅' : i + 1}</span><span>${u.icon} ${u.title}</span></div>`).join('')}</div>
+    <div class="row" style="justify-content:center;margin-top:12px"><button class="btn small" data-go="terms">📖 ことばじてん</button></div>
+    ${foot}`;
+    return;
+  }
+  const justOpened = !S.questOpenSeen;
+  if (justOpened) { S.questOpenSeen = true; save(); }
+  const written = id => wcount((S.writing || {})[id] || '') > 0;
+  const nextW = WRITE_ORDER.find(id => !written(id));
+  const wItem = nextW ? (nextW[0] === 'e' ? ESSAYS : SUMMARIES).find(x => x.id === nextW) : null;
+  $app.innerHTML = `${newver}${hero}
+  ${justOpened ? '<div class="newver">🎉 <span style="flex:1"><b>文法のことば、ぜんぶクリア！</b> きょうから「きょうのクエスト」が始まります。</span></div>' : ''}
   <div class="card quest">
-    <h2>きょうのクエスト（約15分）</h2>
+    <h2>きょうのクエスト（毎日・約15分）</h2>
     <div class="plan">
       <span class="chip">🔁 単語の復習</span>
-      <span class="chip">📝 語彙 5問（🌱基礎2＋🔥準1級3）</span>
+      <span class="chip">📝 語彙 5問</span>
       <span class="chip">🧠 文法 3問</span>
     </div>
     <button class="btn primary big" id="startQuest">はじめる</button>
   </div>
-  <button class="card wcard-home" data-go="writing"><span class="ic">✍️</span><span><b>英作文・要約トレーニング</b><small>英作文は1点の重みが大きいところ。型を覚えて、お手本と見くらべながら書く</small></span></button>
+  <button class="card wcard-home" data-go="writing-${nextW || 'e1'}"><span class="ic">✍️</span><span><b>英作文・要約（週2回・20分）</b><small>${wItem ? `次は：<span class="en">${esc(wItem.topic || wItem.title)}</span>` : 'ぜんぶ書けた！ 同じ題を、反対の立場で書いてみよう'}</small></span></button>
+  <details class="card more-menu"><summary><b>📚 じぶんでえらんで練習する</b></summary>
   <div class="menu">
-    <button data-go="vocab"><span class="ic">📝</span><b>語彙問題</b><small>本番の大問1と同じ形。動詞・名詞・形容詞・副詞</small></button>
-    <button data-go="phrasal"><span class="ic">🧲</span><b>句動詞</b><small>up / out / off のイメージで覚える</small></button>
-    <button data-go="grammar"><span class="ic">🧠</span><b>文法ルール</b><small>🔰 まず「文法のことば」から。名詞・主語・過去分詞…をゼロから</small></button>
-    <button data-go="grammar-g15"><span class="ic">📄</span><b>大問2 長文の空所</b><small>つなぎことばと内容の空所。前と後ろの関係を見る</small></button>
-    <button data-go="roots"><span class="ic">🧬</span><b>語根ラボ</b><small>単語を部品に分けて、知らない単語を予想する</small></button>
-    <button data-go="words"><span class="ic">📚</span><b>単語帳</b><small>まちがえた単語を、忘れかけたころに復習</small></button>
-    <button data-go="terms"><span class="ic">📖</span><b>ことばじてん</b><small>「過去分詞」「主語」など、文法のことばをやさしく説明</small></button>
-    <button data-go="mock"><span class="ic">⏱️</span><b>ミニ模試</b><small>大問1形式 18問・目安12分</small></button>
-    <button class="wide" data-go="guide"><span class="ic">🧭</span><b>学び方ガイド（おうちの方へ）</b><small>なぜこの順番で学ぶのか・1週間の使い方</small></button>
-  </div>
-  <div class="foot">英検準1級クエスト v${APP_VERSION}<button data-go="changes">更新内容を見る</button></div>`;
+    <button data-go="mock"><span class="ic">⏱️</span><b>ミニ模試</b><small>週1回。大問1形式 18問</small></button>
+    <button data-go="grammar-g15"><span class="ic">📄</span><b>大問2 長文の空所</b><small>週1回</small></button>
+    <button data-go="vocab"><span class="ic">📝</span><b>語彙問題</b><small>大問1と同じ形</small></button>
+    <button data-go="phrasal"><span class="ic">🧲</span><b>句動詞</b><small>up / out / off のイメージ</small></button>
+    <button data-go="grammar"><span class="ic">🧠</span><b>文法ルール</b><small>レッスンを読み直す</small></button>
+    <button data-go="words"><span class="ic">📚</span><b>単語帳</b><small>まちがえた単語</small></button>
+    <button data-go="writing"><span class="ic">✍️</span><b>英作文・要約</b><small>題をえらぶ・時間配分</small></button>
+    <button data-go="roots"><span class="ic">🧬</span><b>語根ラボ</b><small>単語を部品に分ける</small></button>
+    <button class="wide" data-go="terms"><span class="ic">📖</span><b>ことばじてん</b><small>文法のことばの意味</small></button>
+  </div></details>
+  ${foot}`;
   document.getElementById('startQuest').onclick = startQuest;
 };
 
@@ -473,6 +496,12 @@ function showQuizEnd() {
     const w = WORDS[it.key]; return `<li><span class="en">${esc(w.w)}</span>　${esc(w.ja)}</li>`;
   }).join('');
   const back = Q.opt.back || 'home';
+  if (Q.opt.lesson) {
+    const u = GRAMMAR.find(x => x.id === Q.opt.lesson);
+    extra += lessonDone(u)
+      ? `<p class="clear">✅ <b>レッスンクリア！</b><br>${BASICS().every(lessonDone) ? '🎉 文法のことば、ぜんぶクリア！ ホームに「きょうのクエスト」が出ました。' : 'あしたは次のレッスンに進もう。'}</p>`
+      : '<p>まちがえた問題をもう一度といて、全問正解するとクリアです。</p>';
+  }
   const retry = miss.length ? miss.map(r => { const c = Object.assign({}, r.it); delete c.done; return c; }) : null;
   $app.innerHTML = `${header('結果', back)}
     <div class="card score">
@@ -482,10 +511,10 @@ function showQuizEnd() {
     </div>
     ${miss.length ? `<div class="card"><h2>まちがえた問題</h2><ol class="mistakes">${missHtml}</ol>
       <button class="btn primary big" id="retry">まちがえた問題だけもう一度</button></div>` : ''}
-    <button class="btn big" data-go="${back}">もどる</button>`;
+    <button class="btn big" data-go="${back}">${back === 'home' ? 'ホームへ' : 'もどる'}</button>`;
   if (retry) {
     const title = Q.title;
-    document.getElementById('retry').onclick = () => startQuiz(title + '（やり直し）', retry, { back });
+    document.getElementById('retry').onclick = () => startQuiz(title + '（やり直し）', retry, { back, lesson: Q.opt.lesson });
   }
 };
 
@@ -555,7 +584,8 @@ function grammarUnit(id) {
   const pre = (PRE[u.id] || []).map(id => GRAMMAR.find(x => x.id === id)).filter(Boolean);
   const words = [...new Set(((u.why + u.feel + u.rules.map(r => r.h + r.b).join('')).match(TERM_RE) || []))];
   const bi = GRAMMAR.filter(x => x.basic).indexOf(u), nextB = u.basic ? GRAMMAR.filter(x => x.basic)[bi + 1] : null;
-  $app.innerHTML = `${header(u.icon + ' ' + u.title, 'grammar')}
+  const backTo = u.basic && !basicsDone() ? 'home' : 'grammar';
+  $app.innerHTML = `${header(u.icon + ' ' + u.title, backTo)}
     ${pre.length ? `<div class="card pre"><b>🔰 先にこれを読んでおくと、わかりやすくなります</b>
       <div class="list" style="margin-top:8px">${pre.map(x => `<button class="item" data-go="grammar-${x.id}"><span class="ic">${x.icon}</span><span style="flex:1"><b>${x.title}</b></span>${unitProgress(x) === x.qs.length ? '<span class="chip ok">✅ すんだ</span>' : '<span class="chip gray">まだ</span>'}</button>`).join('')}</div></div>` : ''}
     ${words.length ? `<div class="card"><b>📖 このページに出てくる文法のことば</b><span class="muted">（タップで意味）</span><div class="row" style="margin-top:6px">${words.map(w => `<span class="term chipterm" role="button" tabindex="0" data-term="${w}">${w}</span>`).join('')}</div></div>` : ''}
@@ -565,8 +595,8 @@ function grammarUnit(id) {
     ${u.tips && u.tips.length ? `<div class="card">${tipsHtml(u)}</div>` : ''}
     ${u.ex && u.ex.length ? `<div class="card"><h2>📖 例文（🔊で聞いてみよう）</h2>${u.ex.map(([e, j]) => `<div class="exrow">${sayBtn(e)}<div><span class="en">${esc(e)}</span><br><span class="muted">${esc(j)}</span></div></div>`).join('')}</div>` : ''}
     <button class="btn primary big" id="go">問題をとく（${u.qs.length}問）</button>
-    ${nextB ? `<button class="btn big" data-go="grammar-${nextB.id}" style="margin-top:10px">次のレッスン：${nextB.icon} ${nextB.title} →</button>` : ''}`;
-  document.getElementById('go').onclick = () => startQuiz(u.title, u.qs.map((q, i) => ({ k: 'g', u, q, id: u.id + '-' + i })), { back: 'grammar-' + u.id });
+    ${nextB && basicsDone() ? `<button class="btn big" data-go="grammar-${nextB.id}" style="margin-top:10px">次のレッスン：${nextB.icon} ${nextB.title} →</button>` : ''}`;
+  document.getElementById('go').onclick = () => startQuiz(u.title, u.qs.map((q, i) => ({ k: 'g', u, q, id: u.id + '-' + i })), { back: backTo === 'home' ? 'home' : 'grammar-' + u.id, lesson: u.basic ? u.id : null });
 }
 
 // ---------- 語根ラボ ----------
@@ -833,13 +863,22 @@ routes.guide = () => {
     <h2>本番の時間配分</h2>
     <p>筆記試験は90分です。英作文（16点）を最後に回すと、時間切れで点が入らなくなる危険があります。<b>大問1 → 英作文 → 要約 → 大問2 → 大問3</b> の順がおすすめです（くわしくは「✍️ 英作文・要約」の画面）。家で過去問をとくときも、この順番と時間で練習しましょう。</p>
 
-    <h2>1週間の使い方（目安）</h2>
+    <h2>使い方（ホーム画面にしたがうだけ）</h2>
+    <p><b>① はじめの2週間：🔰 文法のことば</b><br>
+    ホームには「文法のことば」のレッスンだけが出ます。1日1レッスン（約20分）。説明を読んで問題をとき、全問正解でクリアです。全部（11レッスン）クリアすると、「きょうのクエスト」が出てきます。</p>
     <table>
-      <tr><th>毎日（15分）</th><td>ホームの「きょうのクエスト」だけ。復習カード → 語彙5問 → 文法3問。</td></tr>
-      <tr><th>週2回（+10分）</th><td>語根ラボを1グループ読む。句動詞を10問。</td></tr>
-      <tr><th>週末（15分）</th><td>ミニ模試で18問。まちがえた問題をもう一度。</td></tr>
+      <tr><th colspan="2">② そのあとの毎週</th></tr>
+      <tr><th>毎日（15分）</th><td>ホームの「きょうのクエスト」。単語の復習 → 語彙5問 → 文法3問</td></tr>
+      <tr><th>週2回（20〜25分）</th><td>ホームの「✍️ 英作文・要約」。⏱️タイマーを使い、時間内に書き切る → チェックリスト → お手本と見くらべる</td></tr>
+      <tr><th>週1回ずつ</th><td>「📚 じぶんでえらんで練習する」の中の ⏱️ミニ模試 と 📄大問2</td></tr>
     </table>
-    <p>このほかに<b>週2回、英作文か要約を1つ</b>（20分）。書いたものを、おうちの方がチェックリストといっしょに見てあげてください。<b>続けることがいちばんの近道</b>です。</p>
+    <p><b>③ 試験の1か月前から</b><br>週1回、英検の公式サイトの過去問を、筆記90分で通してときます。順番は 大問1 → 英作文 → 要約 → 大問2 → 大問3（「✍️ 英作文・要約」の画面の時間配分）。</p>
+    <h3>おうちの方にお願いしたいこと</h3>
+    <ul>
+      <li><b>英作文を見る（週2回・5分）</b>：「4つの段落？」「理由は2つ？」「トピックの問いに答えている？」の3点だけでOK。</li>
+      <li><b>ことばを聞いてみる</b>：「過去分詞って何？」と聞いて、例をあげて答えられるか。</li>
+      <li><b>止まったところをメモ</b>：わからなかったことばを教えてもらえれば、アプリを直せます。</li>
+    </ul>
 
     <h2>このアプリの外でやるとよいこと</h2>
     <ul>
@@ -848,8 +887,11 @@ routes.guide = () => {
       <li><b>読書</b>：興味のあるテーマの英語の本・記事を読む習慣は、長文と語彙の両方にききます。</li>
     </ul>
   </div>
-  <div class="card"><h2>データ</h2><p class="muted">学習記録はこの端末のブラウザに保存されます（ほかの端末とは共有されません）。</p>
+  <div class="card"><h2>設定・データ</h2><p class="muted">学習記録はこの端末のブラウザに保存されます（ほかの端末とは共有されません）。</p>
+  ${basicsDone() ? '' : '<p class="muted">文法のことばがもうわかっている場合は、レッスンをとばして「きょうのクエスト」を出せます。</p><button class="btn" id="unlock" style="margin-bottom:8px">文法のことばをとばして、クエストを出す</button><br>'}
   <button class="btn" id="reset">学習記録をすべて消す</button></div>`;
+  const ul = document.getElementById('unlock');
+  if (ul) ul.onclick = () => ask('「文法のことば」のレッスンをとばして、ホームに「きょうのクエスト」を出します。よろしいですか？', 'クエストを出す', () => { S.unlocked = true; save(); go('home'); });
   document.getElementById('reset').onclick = () => {
     ask('学習記録・単語帳をすべて消します。よろしいですか？', '消す', () => {
       try { localStorage.removeItem(KEY); } catch (e) {}

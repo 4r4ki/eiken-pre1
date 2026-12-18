@@ -229,22 +229,32 @@ details.card.more > summary { cursor: pointer; }
 .tdef { padding: 8px 0; border-bottom: 1px dashed var(--line); }
 .tdef:last-of-type { border-bottom: 0; margin-bottom: 8px; }
 .exbox { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+/* ホーム（段階表示） */
+.prog.big { height: 12px; margin: 8px 0 4px; }
+.steps-list { display: grid; gap: 6px; margin-top: 4px; }
+.sl { display: flex; gap: 10px; align-items: center; background: var(--card); border-radius: 12px; padding: 8px 12px; box-shadow: 0 0 0 1px var(--line) inset; color: var(--sub); font-size: 14px; }
+.sl .no { width: 26px; text-align: center; font-weight: 800; }
+.sl.done { color: var(--ok); }
+.sl.now { color: var(--ink); box-shadow: 0 0 0 2px var(--accent) inset; font-weight: 800; }
+details.more-menu > summary { cursor: pointer; padding: 2px 0; }
+details.more-menu[open] > summary { margin-bottom: 12px; }
+.score .clear { background: var(--ok-soft); color: var(--ok); border-radius: 12px; padding: 10px; }
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
 <div class="toast" id="toast"></div>
-<script src="js/version.js?v=1.5.1"></script>
-<script src="js/words.js?v=1.5.1"></script>
-<script src="js/words-more.js?v=1.5.1"></script>
-<script src="js/questions.js?v=1.5.1"></script>
-<script src="js/questions-more.js?v=1.5.1"></script>
-<script src="js/basic.js?v=1.5.1"></script>
-<script src="js/grammar.js?v=1.5.1"></script>
-<script src="js/grammar-basics.js?v=1.5.1"></script>
-<script src="js/writing.js?v=1.5.1"></script>
-<script src="js/grammar-more.js?v=1.5.1"></script>
-<script src="js/roots.js?v=1.5.1"></script>
-<script src="js/app.js?v=1.5.1"></script>
+<script src="js/version.js?v=1.6.0"></script>
+<script src="js/words.js?v=1.6.0"></script>
+<script src="js/words-more.js?v=1.6.0"></script>
+<script src="js/questions.js?v=1.6.0"></script>
+<script src="js/questions-more.js?v=1.6.0"></script>
+<script src="js/basic.js?v=1.6.0"></script>
+<script src="js/grammar.js?v=1.6.0"></script>
+<script src="js/grammar-basics.js?v=1.6.0"></script>
+<script src="js/writing.js?v=1.6.0"></script>
+<script src="js/grammar-more.js?v=1.6.0"></script>
+<script src="js/roots.js?v=1.6.0"></script>
+<script src="js/app.js?v=1.6.0"></script>
 </body>
 </html>
