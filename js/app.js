@@ -39,6 +39,33 @@ function ask(msg, yes, onYes) {
   d.querySelector('[data-yes]').onclick = () => { d.remove(); onYes(); };
 }
 
+// ---------- 文法のことば（タップで説明） ----------
+const TERM_RE = new RegExp(TERMS.map(t => t[0]).filter(w => w.length > 1).sort((a, b) => b.length - a.length).join('|'), 'g');
+function termify(html) {
+  return String(html).split(/(<[^>]+>)/).map(p => p[0] === '<' ? p : p.replace(TERM_RE, m => `<span class="term" role="button" tabindex="0" data-term="${m}">${m}</span>`)).join('');
+}
+const termLink = id => (id[0] === 'b' || id[0] === 'g') ? 'grammar-' + id : id;
+function showTerm(w) {
+  const t = TERM_MAP[w];
+  if (!t) return;
+  const [term, yomi, def, ex, lesson] = t;
+  const inQuiz = location.hash === '#quiz';
+  const lu = GRAMMAR.find(u => u.id === lesson);
+  const d = document.createElement('div');
+  d.className = 'dlg';
+  d.innerHTML = `<div class="dlg-box"><div class="muted">${esc(yomi)}</div><h2 style="margin-top:0">📖 ${esc(term)}</h2>
+    <p>${esc(def)}</p><p class="exbox"><span class="muted">例：</span><span class="en">${esc(ex)}</span></p>
+    <div class="row" style="justify-content:flex-end">${!inQuiz && lesson ? `<button class="btn" data-lesson>${lu ? esc(lu.icon + ' ' + lu.title) : '🧲 句動詞'} を見る</button>` : ''}<button class="btn primary" data-close>とじる</button></div>
+    ${inQuiz && lu ? `<p class="muted" style="margin:10px 0 0">くわしくは「${esc(lu.title)}」で。</p>` : ''}</div>`;
+  document.body.appendChild(d);
+  d.onclick = e => { if (e.target === d) d.remove(); };
+  d.querySelector('[data-close]').onclick = () => d.remove();
+  const lb = d.querySelector('[data-lesson]');
+  if (lb) lb.onclick = () => { d.remove(); go(termLink(lesson)); };
+}
+document.addEventListener('click', e => { const t = e.target.closest('[data-term]'); if (t) { e.preventDefault(); showTerm(t.dataset.term); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.term) showTerm(e.target.dataset.term); });
+
 let toastTimer;
 function toast(msg) {
   const t = document.getElementById('toast');
@@ -182,10 +209,11 @@ routes.home = () => {
   <div class="menu">
     <button data-go="vocab"><span class="ic">📝</span><b>語彙問題</b><small>本番の大問1と同じ形。動詞・名詞・形容詞・副詞</small></button>
     <button data-go="phrasal"><span class="ic">🧲</span><b>句動詞</b><small>up / out / off のイメージで覚える</small></button>
-    <button data-go="grammar"><span class="ic">🧠</span><b>文法ルール</b><small>耳で知っている英語に名前をつける ${GRAMMAR.length}ユニット</small></button>
+    <button data-go="grammar"><span class="ic">🧠</span><b>文法ルール</b><small>🔰 まず「文法のことば」から。名詞・主語・過去分詞…をゼロから</small></button>
     <button data-go="grammar-g15"><span class="ic">📄</span><b>大問2 長文の空所</b><small>つなぎことばと内容の空所。前と後ろの関係を見る</small></button>
     <button data-go="roots"><span class="ic">🧬</span><b>語根ラボ</b><small>単語を部品に分けて、知らない単語を予想する</small></button>
     <button data-go="words"><span class="ic">📚</span><b>単語帳</b><small>まちがえた単語を、忘れかけたころに復習</small></button>
+    <button data-go="terms"><span class="ic">📖</span><b>ことばじてん</b><small>「過去分詞」「主語」など、文法のことばをやさしく説明</small></button>
     <button data-go="mock"><span class="ic">⏱️</span><b>ミニ模試</b><small>大問1形式 18問・目安12分</small></button>
     <button class="wide" data-go="guide"><span class="ic">🧭</span><b>学び方ガイド（おうちの方へ）</b><small>なぜこの順番で学ぶのか・1週間の使い方</small></button>
   </div>
@@ -270,7 +298,7 @@ function blankSentence(en, fill, ok) {
 }
 function catLabel(it) {
   if (it.k === 'v') return `大問1形式 ・ ${it.q.cat}${isBasic(it.q) ? ' ・ 🌱 基礎' : ''}`;
-  if (it.k === 'g') return `文法 ・ ${it.u.icon} ${it.u.title}`;
+  if (it.k === 'g') return `${it.u.basic ? '🔰 文法のことば' : '文法'} ・ ${it.u.icon} ${it.u.title}`;
   return '単語カード ・ 意味をえらぼう';
 }
 function vocabQ(it) {
@@ -367,9 +395,9 @@ function answer(i) {
       html = `<div class="result ${ok ? 'ok' : 'ng'}">
         <div class="head">${ok ? '⭕ 正解！' : '❌ ざんねん'}　この文は${it.q.ok ? '正しい' : 'まちがい'}</div>
         ${it.q.fix ? `<div class="muted">正しい文</div><div class="fix">${esc(it.q.fix)} ${sayBtn(it.q.fix)}</div>` : ''}
-        <div class="hint"><b>📏 ルール</b><br>${it.q.exp}</div>
+        <div class="hint"><b>📏 ルール</b><br>${termify(it.q.exp)}</div>
         ${it.q.why ? `<div class="steps"><div class="step"><span class="sn">✕</span><div><b>ほかの選択肢がちがう理由</b>
-          ${it.q.opts.slice(1).map((o, n) => `<div class="elim ${n + 1 === i ? 'picked' : ''}"><span class="x">✕</span><span><span class="en">${esc(o)}</span>${n + 1 === i ? '<span class="chip ng">あなたの答え</span>' : ''}<br>${esc(it.q.why[n])}</span></div>`).join('')}
+          ${it.q.opts.slice(1).map((o, n) => `<div class="elim ${n + 1 === i ? 'picked' : ''}"><span class="x">✕</span><span><span class="en">${esc(o)}</span>${n + 1 === i ? '<span class="chip ng">あなたの答え</span>' : ''}<br>${termify(esc(it.q.why[n]))}</span></div>`).join('')}
         </div></div></div>` : ''}
         ${rulesBox(it.u)}
       </div>`;
@@ -381,9 +409,9 @@ function answer(i) {
       html = `<div class="result ${ok ? 'ok' : 'ng'}">
         <div class="head">${ok ? '⭕ 正解！' : '❌ ざんねん'}　<span class="en">${esc(it.q.opts[0])}</span></div>
         <div class="row">${sayBtn(full)}<span class="jtrans">${esc(it.q.ja || '')}</span></div>
-        <div class="hint"><b>📏 ルール</b><br>${it.q.exp}</div>
+        <div class="hint"><b>📏 ルール</b><br>${termify(it.q.exp)}</div>
         ${it.q.why ? `<div class="steps"><div class="step"><span class="sn">✕</span><div><b>ほかの選択肢がちがう理由</b>
-          ${it.q.opts.slice(1).map((o, n) => `<div class="elim ${n + 1 === i ? 'picked' : ''}"><span class="x">✕</span><span><span class="en">${esc(o)}</span>${n + 1 === i ? '<span class="chip ng">あなたの答え</span>' : ''}<br>${esc(it.q.why[n])}</span></div>`).join('')}
+          ${it.q.opts.slice(1).map((o, n) => `<div class="elim ${n + 1 === i ? 'picked' : ''}"><span class="x">✕</span><span><span class="en">${esc(o)}</span>${n + 1 === i ? '<span class="chip ng">あなたの答え</span>' : ''}<br>${termify(esc(it.q.why[n]))}</span></div>`).join('')}
         </div></div></div>` : ''}
         ${rulesBox(it.u)}
       </div>`;
@@ -412,10 +440,10 @@ function answer(i) {
   if (top > window.innerHeight - 140) window.scrollBy({ top: top - window.innerHeight * 0.45, behavior: 'smooth' });
 }
 function tipsHtml(u) {
-  return u.tips && u.tips.length ? `<div class="tips"><b>💡 覚え方のコツ</b><ul>${u.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '';
+  return u.tips && u.tips.length ? `<div class="tips"><b>💡 覚え方のコツ</b><ul>${u.tips.map(t => `<li>${termify(esc(t))}</li>`).join('')}</ul></div>` : '';
 }
 function rulesBox(u) {
-  return `<details class="rules"><summary>${u.icon} 「${esc(u.title)}」のルールと覚え方を見る</summary>${u.rules.map(r => `<div class="rule"><div class="h">${r.h}</div><div class="b">${r.b}</div></div>`).join('')}${tipsHtml(u)}</details>`;
+  return `<details class="rules"><summary>${u.icon} 「${esc(u.title)}」のルールと覚え方を見る</summary>${u.rules.map(r => `<div class="rule"><div class="h">${termify(r.h)}</div><div class="b">${termify(r.b)}</div></div>`).join('')}${tipsHtml(u)}</details>`;
 }
 document.addEventListener('keydown', e => {
   if (location.hash !== '#quiz' || !Q) return;
@@ -510,21 +538,34 @@ routes.phrasal = () => {
 // ---------- 文法 ----------
 routes.grammar = (id) => {
   if (id) return grammarUnit(id);
+  const item = (u, n) => { const d = unitProgress(u); return `<button class="item" data-go="grammar-${u.id}"><span class="ic">${u.icon}</span><span style="flex:1"><b>${n + 1}. ${u.title}</b><small>${d} / ${u.qs.length} 正解${d === u.qs.length ? ' ✅' : ''}</small><div class="prog"><i style="width:${d / u.qs.length * 100}%"></i></div></span></button>`; };
+  const basics = GRAMMAR.filter(u => u.basic), units = GRAMMAR.filter(u => !u.basic);
   $app.innerHTML = `${header('🧠 文法ルール')}
     <div class="card"><p style="margin:0">準1級に「文法だけの問題」はありません。でも文法は、<b>長い文を正しく読む</b>ためと、<b>英作文で減点されない</b>ために必要です。<br>
-    英語を耳で知っているなら、ゼロから覚える必要はありません。<b>「なんとなく」に名前をつける</b>だけで、ぐんと使いやすくなります。</p></div>
-    <div class="list">${GRAMMAR.map((u, n) => { const d = unitProgress(u); return `<button class="item" data-go="grammar-${u.id}"><span class="ic">${u.icon}</span><span style="flex:1"><b>${n + 1}. ${u.title}</b><small>${d} / ${u.qs.length} 正解</small><div class="prog"><i style="width:${d / u.qs.length * 100}%"></i></div></span></button>`; }).join('')}</div>`;
+    文法の説明には「主語」「名詞」「過去分詞」のような<b>文法のことば</b>が出てきます。まず <b>STEP 0</b> でそのことばを覚えてから、STEP 1 に進みましょう。説明の中の<span class="term">点線のことば</span>は、タップすると意味が出ます。</p>
+    <button class="btn small" data-go="terms" style="margin-top:10px">📖 ことばじてんを開く</button></div>
+    <h2>🔰 STEP 0　文法のことば（ゼロから）</h2>
+    <div class="list">${basics.map(item).join('')}</div>
+    <h2 style="margin-top:18px">🧠 STEP 1　準1級の文法</h2>
+    <div class="list">${units.map(item).join('')}</div>`;
 };
 function grammarUnit(id) {
   const u = GRAMMAR.find(x => x.id === id);
   if (!u) return go('grammar');
+  const pre = (PRE[u.id] || []).map(id => GRAMMAR.find(x => x.id === id)).filter(Boolean);
+  const words = [...new Set(((u.why + u.feel + u.rules.map(r => r.h + r.b).join('')).match(TERM_RE) || []))];
+  const bi = GRAMMAR.filter(x => x.basic).indexOf(u), nextB = u.basic ? GRAMMAR.filter(x => x.basic)[bi + 1] : null;
   $app.innerHTML = `${header(u.icon + ' ' + u.title, 'grammar')}
-    <div class="card"><h3 style="margin-top:0">🎯 試験のどこで使う？</h3><p style="margin:0">${u.why}</p>
-    <h3>👂 感覚でいうと</h3><p style="margin:0">${u.feel}</p></div>
-    <div class="card"><h2>📏 ルール</h2>${u.rules.map(r => `<div class="rule"><div class="h">${r.h}</div><div class="b">${r.b}</div></div>`).join('')}</div>
+    ${pre.length ? `<div class="card pre"><b>🔰 先にこれを読んでおくと、わかりやすくなります</b>
+      <div class="list" style="margin-top:8px">${pre.map(x => `<button class="item" data-go="grammar-${x.id}"><span class="ic">${x.icon}</span><span style="flex:1"><b>${x.title}</b></span>${unitProgress(x) === x.qs.length ? '<span class="chip ok">✅ すんだ</span>' : '<span class="chip gray">まだ</span>'}</button>`).join('')}</div></div>` : ''}
+    ${words.length ? `<div class="card"><b>📖 このページに出てくる文法のことば</b><span class="muted">（タップで意味）</span><div class="row" style="margin-top:6px">${words.map(w => `<span class="term chipterm" role="button" tabindex="0" data-term="${w}">${w}</span>`).join('')}</div></div>` : ''}
+    <div class="card"><h3 style="margin-top:0">🎯 ${u.basic ? 'なぜ知っておく？' : '試験のどこで使う？'}</h3><p style="margin:0">${termify(u.why)}</p>
+    <h3>👂 ${u.basic ? '耳で知っている英語でいうと' : '感覚でいうと'}</h3><p style="margin:0">${termify(u.feel)}</p></div>
+    <div class="card"><h2>📏 ${u.basic ? '覚えること' : 'ルール'}</h2>${u.rules.map(r => `<div class="rule"><div class="h">${termify(r.h)}</div><div class="b">${termify(r.b)}</div></div>`).join('')}</div>
     ${u.tips && u.tips.length ? `<div class="card">${tipsHtml(u)}</div>` : ''}
     ${u.ex && u.ex.length ? `<div class="card"><h2>📖 例文（🔊で聞いてみよう）</h2>${u.ex.map(([e, j]) => `<div class="exrow">${sayBtn(e)}<div><span class="en">${esc(e)}</span><br><span class="muted">${esc(j)}</span></div></div>`).join('')}</div>` : ''}
-    <button class="btn primary big" id="go">問題をとく（${u.qs.length}問）</button>`;
+    <button class="btn primary big" id="go">問題をとく（${u.qs.length}問）</button>
+    ${nextB ? `<button class="btn big" data-go="grammar-${nextB.id}" style="margin-top:10px">次のレッスン：${nextB.icon} ${nextB.title} →</button>` : ''}`;
   document.getElementById('go').onclick = () => startQuiz(u.title, u.qs.map((q, i) => ({ k: 'g', u, q, id: u.id + '-' + i })), { back: 'grammar-' + u.id });
 }
 
@@ -592,6 +633,17 @@ routes.mock = () => {
     const phr = shuffle(VOCAB_QS.filter(q => q.cat === '句動詞' && !isBasic(q))).slice(0, 4);
     startQuiz('ミニ模試', [...words, ...phr].map(q => ({ k: 'v', q })), { back: 'mock', mock: true, timed: true });
   };
+};
+
+// ---------- ことばじてん ----------
+routes.terms = () => {
+  const order = [...GRAMMAR.map(u => u.id), 'phrasal'];
+  const groups = order.map(id => [id, TERMS.filter(t => t[4] === id && !(t[0] === '三単現'))]).filter(([, l]) => l.length);
+  $app.innerHTML = `${header('📖 ことばじてん', 'grammar')}
+    <div class="card"><p style="margin:0">文法の説明に出てくることばを、やさしく説明しています。アプリの中の<span class="term">点線のことば</span>は、どこでもタップすると意味が出ます。</p></div>
+    ${groups.map(([id, l]) => { const u = GRAMMAR.find(x => x.id === id); return `<div class="card"><h2>${u ? `${u.icon} ${esc(u.title)}` : '🧲 句動詞'}</h2>
+      ${l.map(([w, y, d, ex]) => `<div class="tdef"><b>${esc(w)}</b> <span class="muted">${esc(y)}</span><br>${esc(d)}<br><span class="muted">例：</span><span class="en">${esc(ex)}</span></div>`).join('')}
+      <button class="btn small" data-go="${termLink(id)}">レッスンを見る →</button></div>`; }).join('')}`;
 };
 
 // ---------- 英作文・要約 ----------
@@ -769,6 +821,11 @@ routes.guide = () => {
 
     <h2>なぜ「語根」なのか</h2>
     <p>準1級の単語は、日本語訳も小学生にはむずかしいもの（「緩和する」「放棄する」など）が多いです。そこで、<b>やさしい日本語＋やさしい英語の説明＋部品の意味</b>の3つで覚えます。<span class="en">pre-</span>（前に）や <span class="en">-able</span>（できる）を知っていれば、初めて見る単語も予想できます。</p>
+
+    <h2>🔰 文法は「ことば」から</h2>
+    <p>英語を勉強したことがないと、「主語」「名詞」「過去分詞」といった<b>説明に使われることば</b>そのものがわかりません。このままでは、どんなにていねいな解説も読めません。<br>
+    そこで文法は <b>STEP 0「文法のことば」（10レッスン）</b> から始めます。名詞・動詞 → 主語 → 前置詞・接続詞 → 3単現 → 動詞の3つの形（過去分詞）→ ～ing → 受け身・完了 → 不定詞 → 時制、の順に、前のレッスンで覚えたことばだけを使って説明しています。<br>
+    きょうのクエストの文法3問も、STEP 0 から順に出ます。説明の中の<b>点線のことば</b>はタップすると意味が出るので、わからないことばが出たらその場で確認できます。</p>
 
     <h2>文法は「名前をつける」だけ</h2>
     <p>耳で英語を覚えた子は、正しい文を「なんとなく自然」と感じられます。文法ユニットでは、その感覚に<b>ルールの名前</b>をつけ、<b>「正しい？まちがい？」判定問題</b>で感覚とルールをつなげます。文法書を1から読むより、ずっと速く進みます。</p>
